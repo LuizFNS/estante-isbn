@@ -4,7 +4,7 @@ Aponte o código de barras do livro para a câmera. Depois de algumas leituras
 iguais o ISBN é confirmado, os dados são buscados (primeiro no banco local,
 depois na Open Library / Google Books) e o livro é salvo em biblioteca.db.
 
-Teclas: q = sair | 1 = quero ler | 2 = lendo | 3 = lido (para o último livro)
+Teclas: q = sair | 1 quero ler | 2 lendo | 3 lido | 4 pausado | 5 abandonado (último livro)
 """
 
 import argparse
@@ -16,14 +16,14 @@ from pyzbar import pyzbar
 from pyzbar.pyzbar import ZBarSymbol
 
 from api_livros import baixar_capa, buscar_livro
-from banco import Biblioteca
+from banco import ROTULOS, STATUS, Biblioteca
 from isbn import isbn13_valido
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
 PASTA_CAPAS = os.path.join(PASTA, "capas")
 LEITURAS_PARA_CONFIRMAR = 10
-TECLAS_STATUS = {ord("1"): "QUERO_LER", ord("2"): "LENDO", ord("3"): "LIDO"}
-ROTULO_STATUS = {"QUERO_LER": "Quero ler", "LENDO": "Lendo", "LIDO": "Lido"}
+TECLAS_STATUS = {ord(str(i + 1)): s for i, s in enumerate(STATUS)}  # 1..5
+ROTULO_STATUS = ROTULOS
 
 
 class Scanner:
@@ -121,7 +121,7 @@ class Scanner:
             linhas.append((f"Autor: {self.info['autor'][:40]}", 0.5, 1))
             if self.info["generos"]:
                 linhas.append((f"Genero: {self.info['generos'][0][:40]}", 0.5, 1))
-            linhas.append((f"Status: {ROTULO_STATUS[self.info['status']]}  (1/2/3 altera)", 0.5, 1))
+            linhas.append((f"Status: {ROTULO_STATUS[self.info['status']]}  (1-5 altera)", 0.5, 1))
         if self.mensagem:
             linhas.append((self.mensagem, 0.5, 1))
 
@@ -159,7 +159,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--banco", default=os.path.join(PASTA, "biblioteca.db"), help="arquivo SQLite")
     p.add_argument("--camera", type=int, default=0, help="índice da câmera (padrão 0)")
-    p.add_argument("--status", default="LIDO", choices=["QUERO_LER", "LENDO", "LIDO"],
+    p.add_argument("--status", default="LIDO", choices=list(STATUS),
                    help="status dado aos livros novos (padrão LIDO)")
     a = p.parse_args()
     iniciar(a.banco, a.camera, a.status)

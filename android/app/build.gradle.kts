@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.luizfns.estante"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
 
         // repositório de onde o app busca atualizações (aba Ajustes)
         buildConfigField("String", "REPOSITORIO", "\"LuizFNS/estante-isbn\"")
@@ -93,6 +93,9 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
     implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    // Lembretes da Leitura Coletiva (sobrevivem a reinícios, sem permissão de alarme exato)
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     // Capas
     implementation("io.coil-kt:coil-compose:2.7.0")

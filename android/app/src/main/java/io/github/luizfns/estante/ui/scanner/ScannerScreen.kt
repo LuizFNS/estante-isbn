@@ -41,9 +41,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,14 +73,39 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luizfns.estante.data.Livro
 import io.github.luizfns.estante.data.StatusLeitura
+import io.github.luizfns.estante.ui.componentes.BotaoMudarStatus
 import io.github.luizfns.estante.ui.componentes.Capa
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.ui.text.style.TextOverflow
 import io.github.luizfns.estante.util.Isbn
 import java.util.concurrent.Executors
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScannerScreen(vm: ScannerViewModel, abrirLivro: (String) -> Unit) {
+fun ScannerScreen(
+    vm: ScannerViewModel,
+    abrirLivro: (String) -> Unit,
+    buscarPorNome: () -> Unit,
+    novoLivro: (isbn: String?, titulo: String?) -> Unit,
+) {
     val estado by vm.estado.collectAsStateWithLifecycle()
+    val automatico by vm.statusAutomatico.collectAsStateWithLifecycle()
+    val recentes by vm.recentes.collectAsStateWithLifecycle()
+    var menuRapido by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     var temPermissao by remember {
         mutableStateOf(
@@ -126,16 +153,61 @@ fun ScannerScreen(vm: ScannerViewModel, abrirLivro: (String) -> Unit) {
                         )
                     }
                 }
+                Box {
+                    IconButton(onClick = { menuRapido = true }) {
+                        Icon(
+                            if (automatico != null) Icons.Filled.FlashOn else Icons.Filled.FlashOff,
+                            if (automatico != null) "Escaneamento rápido ligado" else "Escaneamento rápido desligado",
+                            tint = if (automatico != null) MaterialTheme.colorScheme.inversePrimary else Color.White,
+                        )
+                    }
+                    DropdownMenu(expanded = menuRapido, onDismissRequest = { menuRapido = false }) {
+                        Text(
+                            "Ao encontrar um livro",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Perguntar antes de adicionar") },
+                            leadingIcon = { if (automatico == null) Icon(Icons.Filled.Check, null) },
+                            onClick = { vm.definirStatusAutomatico(null); menuRapido = false },
+                        )
+                        StatusLeitura.entries.forEach { s ->
+                            DropdownMenuItem(
+                                text = { Text("Adicionar direto como \"${s.rotulo}\"") },
+                                leadingIcon = { if (automatico == s) Icon(Icons.Filled.Check, null) },
+                                onClick = { vm.definirStatusAutomatico(s); menuRapido = false },
+                            )
+                        }
+                    }
+                }
+                IconButton(onClick = buscarPorNome) { Icon(Icons.Filled.Search, "Buscar por nome") }
                 IconButton(onClick = { digitar = true }) { Icon(Icons.Filled.Keyboard, "Digitar ISBN") }
             },
         )
 
-        PainelResultado(
-            estado = estado,
-            vm = vm,
-            abrirLivro = abrirLivro,
-            modifier = Modifier.align(Alignment.BottomCenter),
-        )
+        val modoRapido = automatico
+        if (modoRapido != null) {
+            PainelRapido(
+                status = modoRapido,
+                estado = estado,
+                recentes = recentes,
+                vm = vm,
+                abrirLivro = abrirLivro,
+                preencher = { novoLivro(it, null) },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        } else {
+            PainelResultado(
+                estado = estado,
+                vm = vm,
+                abrirLivro = abrirLivro,
+                buscarPorNome = buscarPorNome,
+                novoLivro = novoLivro,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
     }
 
     if (digitar) {
@@ -231,6 +303,8 @@ private fun PainelResultado(
     estado: EstadoScanner,
     vm: ScannerViewModel,
     abrirLivro: (String) -> Unit,
+    buscarPorNome: () -> Unit,
+    novoLivro: (isbn: String?, titulo: String?) -> Unit,
     modifier: Modifier,
 ) {
     Surface(
@@ -245,11 +319,26 @@ private fun PainelResultado(
                 .verticalScroll(rememberScrollState()),
         ) {
             when (estado) {
-                EstadoScanner.Aguardando -> Text(
-                    "Aponte a câmera para o código de barras (ISBN) no verso do livro.",
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                EstadoScanner.Aguardando -> {
+                    Text(
+                        "Aponte a câmera para o código de barras (ISBN) no verso do livro.",
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        TextButton(onClick = buscarPorNome) {
+                            Icon(Icons.Filled.Search, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Buscar por nome")
+                        }
+                        TextButton(onClick = { novoLivro(null, null) }) {
+                            Icon(Icons.Filled.EditNote, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Cadastrar à mão")
+                        }
+                    }
+                }
 
                 is EstadoScanner.Buscando -> Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
@@ -315,6 +404,10 @@ private fun PainelResultado(
                     Spacer(Modifier.height(8.dp))
                     SeletorStatus(status) { status = it }
                     Spacer(Modifier.height(12.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = buscarPorNome) { Text("Buscar por nome") }
+                        TextButton(onClick = { novoLivro(estado.isbn, titulo.ifBlank { null }) }) { Text("Mais campos") }
+                    }
                     Botoes(
                         "Adicionar", { vm.adicionarManual(estado.isbn, titulo, autor, status) },
                         "Escanear outro", vm::escanearOutro,
@@ -351,7 +444,7 @@ private fun ResumoLivro(livro: Livro) {
                 )
             }
             Text(
-                "ISBN ${livro.isbn}",
+                Isbn.rotulo(livro.isbn),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -359,16 +452,20 @@ private fun ResumoLivro(livro: Livro) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Os cinco status em chips que quebram linha (não cabem lado a lado em botões segmentados). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SeletorStatus(atual: StatusLeitura, aoMudar: (StatusLeitura) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        StatusLeitura.entries.forEachIndexed { i, s ->
-            SegmentedButton(
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatusLeitura.entries.forEach { s ->
+            FilterChip(
                 selected = s == atual,
                 onClick = { aoMudar(s) },
-                shape = SegmentedButtonDefaults.itemShape(i, StatusLeitura.entries.size),
-            ) { Text(s.rotulo) }
+                label = { Text(s.rotulo) },
+                leadingIcon = if (s == atual) {
+                    { Icon(Icons.Filled.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }
+                } else null,
+            )
         }
     }
 }
@@ -406,5 +503,121 @@ private fun DialogoIsbn(aoConfirmar: (String) -> Unit, aoCancelar: () -> Unit) {
             }) { Text("Buscar") }
         },
         dismissButton = { TextButton(onClick = aoCancelar) { Text("Cancelar") } },
+    )
+}
+
+
+/** Modo rápido: os livros entram direto; a lista mostra os últimos escaneados. */
+@Composable
+private fun PainelRapido(
+    status: StatusLeitura,
+    estado: EstadoScanner,
+    recentes: List<Escaneado>,
+    vm: ScannerViewModel,
+    abrirLivro: (String) -> Unit,
+    preencher: (String) -> Unit,
+    modifier: Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth().padding(12.dp),
+        shape = RoundedCornerShape(24.dp),
+        tonalElevation = 3.dp,
+        shadowElevation = 6.dp,
+    ) {
+        Column(Modifier.padding(vertical = 12.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.FlashOn, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("Escaneamento rápido", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Adicionando como \"${status.rotulo}\"",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (estado is EstadoScanner.Buscando) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else if (recentes.isNotEmpty()) {
+                    TextButton(onClick = vm::limparRecentes) { Text("Limpar") }
+                }
+            }
+            if (recentes.isEmpty()) {
+                Text(
+                    "Aponte para os códigos de barras, um livro depois do outro. Os escaneados aparecem aqui.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                )
+            } else {
+                LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                    items(recentes, key = { it.isbn + it.momento }) { item ->
+                        ItemEscaneado(
+                            item = item,
+                            aoTocar = {
+                                when (item.resultado) {
+                                    Resultado.NAO_ENCONTRADO -> preencher(item.isbn)
+                                    Resultado.ERRO -> vm.tentarDeNovo(item)
+                                    else -> abrirLivro(item.isbn)
+                                }
+                            },
+                            aoDesfazer = { vm.desfazer(item) },
+                            aoMudarStatus = { vm.mudarStatus(item, it) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ItemEscaneado(
+    item: Escaneado,
+    aoTocar: () -> Unit,
+    aoDesfazer: () -> Unit,
+    aoMudarStatus: (StatusLeitura) -> Unit,
+) {
+    val livro = item.livro
+    ListItem(
+        headlineContent = {
+            Text(livro?.titulo ?: Isbn.rotulo(item.isbn), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        },
+        supportingContent = {
+            val cor = when (item.resultado) {
+                Resultado.ADICIONADO -> MaterialTheme.colorScheme.primary
+                Resultado.JA_NA_ESTANTE -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.error
+            }
+            val texto = if (item.resultado == Resultado.ADICIONADO && livro != null) {
+                "Adicionado · ${livro.status.rotulo}"
+            } else item.resultado.rotulo
+            Text(texto, color = cor, style = MaterialTheme.typography.bodySmall)
+        },
+        leadingContent = {
+            if (livro != null) {
+                Capa(livro.capaUrl, livro.titulo, Modifier.size(width = 36.dp, height = 54.dp), sombra = 1.dp)
+            } else {
+                Icon(
+                    if (item.resultado == Resultado.ERRO) Icons.Filled.CloudOff else Icons.AutoMirrored.Filled.HelpOutline,
+                    null, tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(width = 36.dp, height = 36.dp),
+                )
+            }
+        },
+        trailingContent = {
+            if (item.resultado == Resultado.ADICIONADO) {
+                Row {
+                    BotaoMudarStatus(aoMudarStatus)
+                    IconButton(onClick = aoDesfazer) { Icon(Icons.AutoMirrored.Filled.Undo, "Desfazer") }
+                }
+            }
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = aoTocar),
     )
 }

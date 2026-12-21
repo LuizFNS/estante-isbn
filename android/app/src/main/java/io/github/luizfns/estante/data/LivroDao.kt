@@ -60,6 +60,13 @@ interface LivroDao {
         sinopse: String?,
     )
 
+    @Query("UPDATE livros SET lc = :lc, lc_data = :data, lc_nome = :nome, lc_lembrete = :lembrete WHERE isbn = :isbn")
+    suspend fun definirLc(isbn: String, lc: Boolean, data: Long?, nome: String?, lembrete: Boolean)
+
+    /** LCs com lembrete marcado para o futuro (para reagendar). */
+    @Query("SELECT * FROM livros WHERE lc = 1 AND lc_lembrete = 1 AND lc_data > :agora")
+    suspend fun lembretesFuturos(agora: Long): List<Livro>
+
     @Delete
     suspend fun remover(livro: Livro)
 }

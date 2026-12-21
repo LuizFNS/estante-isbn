@@ -34,6 +34,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.navigation.NavBackStackEntry
 import io.github.luizfns.estante.data.Agrupamento
 import io.github.luizfns.estante.data.Grupo
+import io.github.luizfns.estante.ui.adicionar.BuscaNomeScreen
+import io.github.luizfns.estante.ui.adicionar.NovoLivroScreen
+import io.github.luizfns.estante.ui.compartilhar.CompartilharScreen
 import io.github.luizfns.estante.ui.editar.EditarLivroScreen
 import io.github.luizfns.estante.ui.pasta.PastaScreen
 import io.github.luizfns.estante.ui.pasta.PastaViewModel
@@ -53,8 +56,12 @@ private enum class Aba(val rota: String, val rotulo: String, val icone: ImageVec
 }
 
 @Composable
-fun EstanteNavHost() {
+fun EstanteNavHost(abrirLivro: String? = null, aoAbrirLivro: () -> Unit = {}) {
     val nav = rememberNavController()
+    // vindo da notificação da Leitura Coletiva
+    LaunchedEffect(abrirLivro) {
+        abrirLivro?.let { nav.navigate("livro/${Uri.encode(it)}"); aoAbrirLivro() }
+    }
     val entrada by nav.currentBackStackEntryAsState()
     val rotaAtual = entrada?.destination?.route
 
@@ -94,7 +101,7 @@ fun EstanteNavHost() {
             composable(Aba.BIBLIOTECA.rota) {
                 BibliotecaScreen(
                     vm = viewModel(factory = Fabricas.todas),
-                    abrirLivro = { nav.navigate("livro/$it") },
+                    abrirLivro = { nav.navigate("livro/${Uri.encode(it)}") },
                     abrirScanner = { nav.irParaAba(Aba.SCANNER.rota) },
                     abrirPasta = { nav.navigate(rotaPasta(it)) },
                 )
@@ -102,8 +109,42 @@ fun EstanteNavHost() {
             composable(Aba.SCANNER.rota) {
                 ScannerScreen(
                     vm = viewModel(factory = Fabricas.todas),
-                    abrirLivro = { nav.navigate("livro/$it") },
+                    abrirLivro = { nav.navigate("livro/${Uri.encode(it)}") },
+                    buscarPorNome = { nav.navigate("buscar") },
+                    novoLivro = { isbn, titulo -> nav.navigate(rotaNovo(isbn, titulo)) },
                 )
+            }
+            composable("buscar") { entrada ->
+                BuscaNomeScreen(
+                    vm = viewModel(factory = Fabricas.todas),
+                    voltar = { nav.voltarDe(entrada) },
+                    cadastrarManual = { titulo -> nav.navigate(rotaNovo(null, titulo)) },
+                )
+            }
+            composable(
+                "novo?isbn={isbn}&titulo={titulo}",
+                arguments = listOf(
+                    navArgument("isbn") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("titulo") { type = NavType.StringType; nullable = true; defaultValue = null },
+                ),
+            ) { entrada ->
+                NovoLivroScreen(
+                    vm = viewModel(factory = Fabricas.todas),
+                    voltar = { nav.voltarDe(entrada) },
+                    aoSalvar = { id ->
+                        // troca o formulário pela tela do livro recém-criado
+                        nav.navigate("livro/${Uri.encode(id)}") { popUpTo(entrada.destination.id) { inclusive = true } }
+                    },
+                )
+            }
+            composable(
+                "livro/{isbn}/compartilhar?modo={modo}",
+                arguments = listOf(
+                    navArgument("isbn") { type = NavType.StringType },
+                    navArgument("modo") { type = NavType.StringType; defaultValue = "STATUS" },
+                ),
+            ) { entrada ->
+                CompartilharScreen(vm = viewModel(factory = Fabricas.todas), voltar = { nav.voltarDe(entrada) })
             }
             composable(Aba.ESTATISTICAS.rota) {
                 EstatisticasScreen(vm = viewModel(factory = Fabricas.todas))
@@ -121,6 +162,9 @@ fun EstanteNavHost() {
                     editar = { nav.navigate("livro/${Uri.encode(entrada.arguments?.getString("isbn"))}/editar") },
                     abrirGrupo = { tipo, nome -> nav.navigate("pasta/${tipo.name}/${Uri.encode(nome)}") },
                     abrirPasta = { nav.navigate("pasta/${PastaViewModel.MANUAL}/$it") },
+                    compartilhar = { modo ->
+                        nav.navigate("livro/${Uri.encode(entrada.arguments?.getString("isbn"))}/compartilhar?modo=$modo")
+                    },
                 )
             }
             composable(
@@ -139,12 +183,15 @@ fun EstanteNavHost() {
                 PastaScreen(
                     vm = viewModel(factory = Fabricas.todas),
                     voltar = { nav.voltarDe(entrada) },
-                    abrirLivro = { nav.navigate("livro/$it") },
+                    abrirLivro = { nav.navigate("livro/${Uri.encode(it)}") },
                 )
             }
         }
     }
 }
+
+private fun rotaNovo(isbn: String?, titulo: String?): String =
+    "novo?isbn=${Uri.encode(isbn.orEmpty())}&titulo=${Uri.encode(titulo.orEmpty())}"
 
 private fun rotaPasta(g: Grupo): String = when {
     g.pastaId != null -> "pasta/${PastaViewModel.MANUAL}/${g.pastaId}"

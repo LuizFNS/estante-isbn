@@ -5,10 +5,13 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-enum class StatusLeitura(val rotulo: String) {
-    QUERO_LER("Quero ler"),
-    LENDO("Lendo"),
-    LIDO("Lido"),
+/** [frase] é usada na imagem de compartilhamento ("Terminei de ler" + título). */
+enum class StatusLeitura(val rotulo: String, val frase: String) {
+    QUERO_LER("Quero ler", "Entrou na minha lista"),
+    LENDO("Lendo", "Comecei a ler"),
+    LIDO("Lido", "Terminei de ler"),
+    PAUSADO("Pausado", "Dei uma pausa em"),
+    ABANDONADO("Abandonado", "Abandonei"),
 }
 
 /** Mesmas colunas da tabela `livros` do scanner desktop (desktop/banco.py). */
@@ -28,4 +31,12 @@ data class Livro(
     val notas: String? = null,
     @ColumnInfo(name = "adicionado_em") val adicionadoEm: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "lido_em") val lidoEm: Long? = null,
+    /** Tag de Leitura Coletiva (v1.5). */
+    @ColumnInfo(defaultValue = "0") val lc: Boolean = false,
+    /** Data/hora do encontro da LC, em milissegundos. */
+    @ColumnInfo(name = "lc_data") val lcData: Long? = null,
+    /** Nome do grupo ou observação da LC. */
+    @ColumnInfo(name = "lc_nome") val lcNome: String? = null,
+    /** Avisar com notificação quando chegar [lcData]. */
+    @ColumnInfo(name = "lc_lembrete", defaultValue = "0") val lcLembrete: Boolean = false,
 )

@@ -35,6 +35,7 @@ data class Filtros(
     val termo: String = "",
     val status: StatusLeitura? = null,
     val genero: String? = null,
+    val apenasLc: Boolean = false,
     val ordem: Ordem = Ordem.RECENTES,
 )
 
@@ -42,6 +43,7 @@ data class BibliotecaUi(
     val livros: List<Livro> = emptyList(),
     val total: Int = 0,
     val contagem: Map<StatusLeitura, Int> = emptyMap(),
+    val totalLc: Int = 0,
     val generos: List<Pair<String, Int>> = emptyList(),
     val pastas: List<Grupo> = emptyList(),
     val automaticas: List<Grupo> = emptyList(),
@@ -70,6 +72,7 @@ class BibliotecaViewModel(private val repo: LivroRepository) : ViewModel() {
         val filtrados = todos
             .filter { f.status == null || it.status == f.status }
             .filter { f.genero == null || Organizacao.temGenero(it, f.genero) }
+            .filter { !f.apenasLc || it.lc }
             .filter {
                 t.isEmpty() || Organizacao.normalizar(it.titulo).contains(t) ||
                     Organizacao.normalizar(it.autor).contains(t) || it.isbn.contains(t) ||
@@ -89,6 +92,7 @@ class BibliotecaViewModel(private val repo: LivroRepository) : ViewModel() {
             livros = filtrados,
             total = todos.size,
             contagem = todos.groupingBy { it.status }.eachCount(),
+            totalLc = todos.count { it.lc },
             generos = Organizacao.generos(todos),
             pastas = pastas.map { p ->
                 Grupo(p.nome, membros[p.id].orEmpty().mapNotNull(porIsbn::get), pastaId = p.id)
@@ -102,6 +106,7 @@ class BibliotecaViewModel(private val repo: LivroRepository) : ViewModel() {
     fun buscar(termo: String) = _filtros.update { it.copy(termo = termo) }
     fun filtrarStatus(s: StatusLeitura?) = _filtros.update { it.copy(status = s) }
     fun filtrarGenero(g: String?) = _filtros.update { it.copy(genero = g) }
+    fun alternarLc() = _filtros.update { it.copy(apenasLc = !it.apenasLc) }
     fun ordenar(o: Ordem) = _filtros.update { it.copy(ordem = o) }
     fun limparFiltros() = _filtros.update { Filtros(ordem = it.ordem) }
 

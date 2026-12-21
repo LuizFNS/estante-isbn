@@ -38,6 +38,16 @@ object ExportacaoJson {
                     .put("notas", l.notas ?: JSONObject.NULL)
                     .put("adicionado_em", iso(l.adicionadoEm))
                     .put("lido_em", l.lidoEm?.let(::iso) ?: JSONObject.NULL)
+                    .apply {
+                        // Leitura Coletiva (v1.5); o desktop ignora
+                        if (l.lc) put(
+                            "lc",
+                            JSONObject()
+                                .put("data", l.lcData?.let(::iso) ?: JSONObject.NULL)
+                                .put("nome", l.lcNome ?: JSONObject.NULL)
+                                .put("lembrete", l.lcLembrete),
+                        )
+                    }
             )
         }
         val raiz = JSONObject()
@@ -80,6 +90,7 @@ object ExportacaoJson {
         val status = runCatching { StatusLeitura.valueOf(o.optString("status")) }
             .getOrDefault(StatusLeitura.LIDO)
         val adicionado = data(o.texto("adicionado_em")) ?: System.currentTimeMillis()
+        val lc = o.optJSONObject("lc")
         return Livro(
             isbn = isbn,
             titulo = o.texto("titulo") ?: "Título não encontrado",
@@ -95,6 +106,10 @@ object ExportacaoJson {
             notas = o.texto("notas"),
             adicionadoEm = adicionado,
             lidoEm = data(o.texto("lido_em")) ?: if (status == StatusLeitura.LIDO) adicionado else null,
+            lc = lc != null,
+            lcData = lc?.let { data(it.texto("data")) },
+            lcNome = lc?.texto("nome"),
+            lcLembrete = lc?.optBoolean("lembrete") ?: false,
         )
     }
 

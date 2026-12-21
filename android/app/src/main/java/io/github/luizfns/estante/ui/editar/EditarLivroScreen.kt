@@ -81,8 +81,6 @@ fun EditarLivroScreen(vm: EditarLivroViewModel, voltar: () -> Unit) {
 private fun Formulario(e: EstadoEdicao.Editando, vm: EditarLivroViewModel, modifier: Modifier) {
     val f = e.form
     val novoGenero by vm.novoGenero.collectAsStateWithLifecycle()
-    fun erro(msg: String?) = if (e.mostrarErros) msg else null
-
     Column(
         modifier
             .fillMaxSize()
@@ -95,7 +93,7 @@ private fun Formulario(e: EstadoEdicao.Editando, vm: EditarLivroViewModel, modif
             Capa(f.capaUrl.trim().ifEmpty { null }, f.titulo, Modifier.size(width = 84.dp, height = 126.dp))
             Spacer(Modifier.width(16.dp))
             Column {
-                Text("ISBN ${e.isbn}", style = MaterialTheme.typography.labelLarge)
+                Text(io.github.luizfns.estante.util.Isbn.rotulo(e.isbn), style = MaterialTheme.typography.labelLarge)
                 Text(
                     "Status, avaliação e anotações não mudam aqui.",
                     style = MaterialTheme.typography.bodySmall,
@@ -104,16 +102,42 @@ private fun Formulario(e: EstadoEdicao.Editando, vm: EditarLivroViewModel, modif
             }
         }
 
-        Campo("Título", f.titulo, erro(f.erroTitulo)) { v -> vm.mudar { it.copy(titulo = v) } }
-        Campo("Autor(es)", f.autor, null, "Separe vários com vírgula") { v -> vm.mudar { it.copy(autor = v) } }
-        Campo("Editora", f.editora, null) { v -> vm.mudar { it.copy(editora = v) } }
+        CamposLivro(
+            f = f,
+            mostrarErros = e.mostrarErros,
+            novoGenero = novoGenero,
+            aoMudar = vm::mudar,
+            aoNovoGenero = { vm.novoGenero.value = it },
+            aoAdicionarGenero = vm::adicionarGenero,
+            aoRemoverGenero = { vm.removerGenero(it) },
+        )
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Campos de dados do livro (edição e cadastro manual). Só o título é obrigatório. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CamposLivro(
+    f: io.github.luizfns.estante.data.FormLivro,
+    mostrarErros: Boolean,
+    novoGenero: String,
+    aoMudar: ((io.github.luizfns.estante.data.FormLivro) -> io.github.luizfns.estante.data.FormLivro) -> Unit,
+    aoNovoGenero: (String) -> Unit,
+    aoAdicionarGenero: () -> Unit,
+    aoRemoverGenero: (String) -> Unit,
+) {
+    fun erro(msg: String?) = if (mostrarErros) msg else null
+        Campo("Título", f.titulo, erro(f.erroTitulo)) { v -> aoMudar { it.copy(titulo = v) } }
+        Campo("Autor(es)", f.autor, null, "Separe vários com vírgula") { v -> aoMudar { it.copy(autor = v) } }
+        Campo("Editora", f.editora, null) { v -> aoMudar { it.copy(editora = v) } }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Campo(
                 "Ano", f.ano, erro(f.erroAno), numero = true, modifier = Modifier.weight(1f),
-            ) { v -> vm.mudar { it.copy(ano = v.filter(Char::isDigit).take(4)) } }
+            ) { v -> aoMudar { it.copy(ano = v.filter(Char::isDigit).take(4)) } }
             Campo(
                 "Páginas", f.paginas, erro(f.erroPaginas), numero = true, modifier = Modifier.weight(1f),
-            ) { v -> vm.mudar { it.copy(paginas = v.filter(Char::isDigit).take(5)) } }
+            ) { v -> aoMudar { it.copy(paginas = v.filter(Char::isDigit).take(5)) } }
         }
 
         Text("Gêneros", style = MaterialTheme.typography.titleSmall)
@@ -122,7 +146,7 @@ private fun Formulario(e: EstadoEdicao.Editando, vm: EditarLivroViewModel, modif
                 f.generos.forEach { g ->
                     InputChip(
                         selected = false,
-                        onClick = { vm.removerGenero(g) },
+                        onClick = { aoRemoverGenero(g) },
                         label = { Text(g) },
                         trailingIcon = { Icon(Icons.Filled.Close, "Remover $g", Modifier.size(16.dp)) },
                     )
@@ -131,14 +155,14 @@ private fun Formulario(e: EstadoEdicao.Editando, vm: EditarLivroViewModel, modif
         }
         OutlinedTextField(
             value = novoGenero,
-            onValueChange = { vm.novoGenero.value = it },
+            onValueChange = { aoNovoGenero(it) },
             label = { Text("Adicionar gênero") },
             placeholder = { Text("Ex.: Fantasia") },
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { vm.adicionarGenero() }),
+            keyboardActions = KeyboardActions(onDone = { aoAdicionarGenero() }),
             trailingIcon = {
-                IconButton(onClick = vm::adicionarGenero, enabled = novoGenero.isNotBlank()) {
+                IconButton(onClick = aoAdicionarGenero, enabled = novoGenero.isNotBlank()) {
                     Icon(Icons.Filled.Add, "Adicionar gênero")
                 }
             },
@@ -147,21 +171,19 @@ private fun Formulario(e: EstadoEdicao.Editando, vm: EditarLivroViewModel, modif
 
         Campo(
             "Endereço da capa", f.capaUrl, erro(f.erroCapa), "Cole o link de uma imagem (https://…)",
-        ) { v -> vm.mudar { it.copy(capaUrl = v) } }
+        ) { v -> aoMudar { it.copy(capaUrl = v) } }
 
         OutlinedTextField(
             value = f.sinopse,
-            onValueChange = { v -> vm.mudar { it.copy(sinopse = v) } },
+            onValueChange = { v -> aoMudar { it.copy(sinopse = v) } },
             label = { Text("Sinopse") },
             minLines = 4,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(24.dp))
-    }
 }
 
 @Composable
-private fun Campo(
+internal fun Campo(
     rotulo: String,
     valor: String,
     erro: String?,

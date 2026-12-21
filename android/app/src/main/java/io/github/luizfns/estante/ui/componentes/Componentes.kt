@@ -152,6 +152,8 @@ fun SeloStatus(status: StatusLeitura, modifier: Modifier = Modifier) {
         StatusLeitura.LIDO -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
         StatusLeitura.LENDO -> MaterialTheme.colorScheme.tertiary to MaterialTheme.colorScheme.onTertiary
         StatusLeitura.QUERO_LER -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+        StatusLeitura.PAUSADO -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+        StatusLeitura.ABANDONADO -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
     }
     Text(
         status.rotulo,
@@ -160,6 +162,20 @@ fun SeloStatus(status: StatusLeitura, modifier: Modifier = Modifier) {
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(fundo)
+            .padding(horizontal = 8.dp, vertical = 2.dp),
+    )
+}
+
+/** Etiqueta "LC" (Leitura Coletiva). */
+@Composable
+fun SeloLc(modifier: Modifier = Modifier) {
+    Text(
+        "LC",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onTertiary,
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.tertiary)
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
@@ -191,6 +207,7 @@ fun CartaoLivro(
                     ),
             )
             SeloStatus(livro.status, Modifier.align(Alignment.BottomStart).padding(6.dp))
+            if (livro.lc) SeloLc(Modifier.align(Alignment.TopStart).padding(6.dp))
             if (selecionado) {
                 Icon(
                     Icons.Filled.CheckCircle, "Selecionado",

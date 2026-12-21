@@ -8,7 +8,11 @@ import json
 import sqlite3
 from datetime import datetime, timezone
 
-STATUS = ("QUERO_LER", "LENDO", "LIDO")
+STATUS = ("QUERO_LER", "LENDO", "LIDO", "PAUSADO", "ABANDONADO")
+ROTULOS = {
+    "QUERO_LER": "Quero ler", "LENDO": "Lendo", "LIDO": "Lido",
+    "PAUSADO": "Pausado", "ABANDONADO": "Abandonado",
+}
 VERSAO_EXPORTACAO = 1
 
 ESQUEMA = """
@@ -23,7 +27,7 @@ CREATE TABLE IF NOT EXISTS livros (
     capa_url      TEXT,
     sinopse       TEXT,
     status        TEXT NOT NULL DEFAULT 'LIDO'
-                  CHECK (status IN ('QUERO_LER', 'LENDO', 'LIDO')),
+                  CHECK (status IN ('QUERO_LER', 'LENDO', 'LIDO', 'PAUSADO', 'ABANDONADO')),
     avaliacao     INTEGER CHECK (avaliacao BETWEEN 1 AND 5),
     notas         TEXT,
     adicionado_em TEXT NOT NULL,
@@ -51,11 +55,28 @@ class Biblioteca:
         self._migrar()
 
     def _migrar(self):
-        """Bancos da versão 1.0 não têm a coluna sinopse."""
+        """Atualiza bancos de versões anteriores.
+
+        - v1.0 não tem a coluna sinopse;
+        - até a v1.4 o CHECK de status só aceitava QUERO_LER/LENDO/LIDO. O SQLite
+          não altera um CHECK, então a tabela é recriada com o esquema atual.
+        """
         colunas = {c[1] for c in self.con.execute("PRAGMA table_info(livros)")}
         if "sinopse" not in colunas:
             self.con.execute("ALTER TABLE livros ADD COLUMN sinopse TEXT")
             self.con.commit()
+        sql = self.con.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'livros'"
+        ).fetchone()[0]
+        if "ABANDONADO" not in sql:
+            campos = ", ".join(CAMPOS)
+            with self.con:
+                self.con.execute("ALTER TABLE livros RENAME TO livros_antigo")
+                self.con.execute("DROP INDEX IF EXISTS idx_livros_status")
+                self.con.execute("DROP INDEX IF EXISTS idx_livros_autor")
+                self.con.executescript(ESQUEMA)
+                self.con.execute(f"INSERT INTO livros ({campos}) SELECT {campos} FROM livros_antigo")
+                self.con.execute("DROP TABLE livros_antigo")
 
     def fechar(self):
         self.con.close()

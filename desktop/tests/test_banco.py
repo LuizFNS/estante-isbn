@@ -124,6 +124,27 @@ class TestBiblioteca(unittest.TestCase):
                                                "autor": "Tolkien", "sinopse": "x"}))
                 self.assertEqual(bib.obter("9788533608818")["sinopse"], "x")
 
+    def test_migra_check_de_status_antigo(self):
+        # bancos até a v1.4 só aceitavam 3 status no CHECK
+        with tempfile.TemporaryDirectory() as d:
+            caminho = os.path.join(d, "v14.db")
+            con = sqlite3.connect(caminho)
+            con.execute("CREATE TABLE livros (isbn TEXT PRIMARY KEY, titulo TEXT NOT NULL, "
+                        "autor TEXT NOT NULL, editora TEXT, ano INTEGER, paginas INTEGER, "
+                        "generos TEXT NOT NULL DEFAULT '[]', capa_url TEXT, sinopse TEXT, "
+                        "status TEXT NOT NULL DEFAULT 'LIDO' CHECK (status IN ('QUERO_LER', 'LENDO', 'LIDO')), "
+                        "avaliacao INTEGER, notas TEXT, adicionado_em TEXT NOT NULL, lido_em TEXT)")
+            con.execute("INSERT INTO livros (isbn, titulo, autor, status, adicionado_em) "
+                        "VALUES ('9788533608818', 'O Hobbit', 'Tolkien', 'LENDO', '2026-01-01')")
+            con.commit()
+            con.close()
+            with Biblioteca(caminho) as bib:
+                self.assertEqual(bib.obter("9788533608818")["titulo"], "O Hobbit")
+                self.assertTrue(bib.definir_status("9788533608818", "PAUSADO"))
+                self.assertTrue(bib.adicionar({"isbn": "9788535914849", "titulo": "Dom Casmurro",
+                                               "autor": "Machado"}, status="ABANDONADO"))
+                self.assertEqual(bib.estatisticas()["por_status"]["ABANDONADO"], 1)
+
     def test_estatisticas(self):
         self.bib.importar_json(EXEMPLO)
         e = self.bib.estatisticas()

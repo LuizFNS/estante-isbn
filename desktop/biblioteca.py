@@ -19,10 +19,9 @@ import argparse
 import os
 import sys
 
-from banco import STATUS, Biblioteca
+from banco import ROTULOS as ROTULO, STATUS, Biblioteca
 
 PASTA = os.path.dirname(os.path.abspath(__file__))
-ROTULO = {"QUERO_LER": "Quero ler", "LENDO": "Lendo", "LIDO": "Lido"}
 
 
 def imprimir(livros):
@@ -31,7 +30,7 @@ def imprimir(livros):
         return
     for l in livros:
         estrelas = "★" * (l["avaliacao"] or 0)
-        print(f"{l['isbn']}  [{ROTULO[l['status']]:9}] {l['titulo']} — {l['autor']} {estrelas}")
+        print(f"{l['isbn']}  [{ROTULO[l['status']]:10}] {l['titulo']} — {l['autor']} {estrelas}")
     print(f"\n{len(livros)} livro(s)")
 
 

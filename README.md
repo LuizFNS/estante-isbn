@@ -33,6 +33,15 @@ desconhecidas). Requer Android 8.0 ou superior.
   aceito depois de ser lido em 3 quadros seguidos e de passar na verificação do
   dígito verificador, o que evita leituras erradas (e ignora códigos de barras
   de produtos que não são livros). Há lanterna e opção de digitar o ISBN.
+- **Escaneamento rápido**: em Ajustes (ou no raio da tela do scanner), escolha
+  um status e cada livro encontrado entra direto na estante, sem confirmação.
+  Abaixo da câmera fica a lista dos últimos escaneados (5, 10, 20 ou 50, à
+  escolha), com opção de mudar o status ou desfazer; os não encontrados podem
+  ser preenchidos com um toque.
+- **Adicionar por nome**: busca pelo título (e autor) no Google Books e na
+  Open Library. Se nada servir, **cadastrar à mão**, com só o título
+  obrigatório; o ISBN é opcional (livros sem ISBN recebem um id interno e
+  aparecem como "Sem ISBN").
 - **Busca automática em várias bases**: primeiro no banco local; se o livro
   for novo, as fontes ativas são consultadas ao mesmo tempo e os dados se
   completam (cada campo vem da primeira fonte que o tiver). Veja
@@ -57,12 +66,23 @@ desconhecidas). Requer Android 8.0 ou superior.
     muito específicas e criariam pastas demais).
   - Na tela do livro, "Adicionar à pasta" sugere pastas com os gêneros e os
     autores dele. Tocar num gênero ou no autor abre os livros relacionados.
-- **Detalhes do livro**: sinopse, status (Quero ler / Lendo / Lido), avaliação
+- **Detalhes do livro**: sinopse, status (Quero ler / Lendo / Lido / Pausado /
+  Abandonado), avaliação
   de 1 a 5 estrelas, anotações, pastas, datas de inclusão e de leitura, remoção.
   O lápis abre a **edição das informações** (título, autor, editora, ano,
   páginas, gêneros, endereço da capa e sinopse). O botão
   de nuvem consulta as fontes de novo e preenche o que estiver faltando (capa,
   sinopse, páginas…) sem mexer em status, nota ou anotações.
+- **Leitura coletiva (LC)**: na tela do livro, a etiqueta rápida "LC" marca o
+  livro; dentro dela vão o grupo, a data e a hora do encontro e um lembrete por
+  notificação nesse horário (pelo WorkManager, que sobrevive a reinícios). Os
+  livros com LC ganham um selo e um filtro próprio na estante.
+- **Compartilhar**: gera uma imagem para o Instagram (story 9:16, feed 4:5 ou
+  post 1:1) com a mudança de status ("Terminei de ler", com as estrelas) ou um
+  trecho das anotações. Fundos Cerejeira (com pétalas), Pêssego, Natureza,
+  Instagram, Papel, Noite ou a capa desfocada; a frase é editável, e capa,
+  autor e estrelas podem ser escondidos. Ao mudar o status, o app oferece
+  compartilhar. Dá para enviar direto ou salvar em Imagens/Estante ISBN.
 - **Estatísticas**: total, lidos no ano, páginas lidas, nota média, livros lidos
   por mês, autores e gêneros mais presentes.
 - **Exportar/Importar JSON**: backup da estante e troca com o scanner desktop.
@@ -190,8 +210,8 @@ python scanner_isbn.py                 # livros novos entram como "Lido"
 python scanner_isbn.py --status QUERO_LER --camera 1
 ```
 
-Teclas: `q` sai; `1`, `2` e `3` mudam o status do último livro lido para
-Quero ler, Lendo e Lido.
+Teclas: `q` sai; `1` a `5` mudam o status do último livro lido para
+Quero ler, Lendo, Lido, Pausado e Abandonado. Bancos antigos são migrados sozinhos.
 
 ### Gerenciar pela linha de comando
 
@@ -234,10 +254,13 @@ As duas partes usam a mesma tabela `livros` (o app Android tem ainda as tabelas
 | `generos` | TEXT | lista JSON (até 5 vindos das fontes; mais se editados à mão) |
 | `capa_url` | TEXT | URL da capa |
 | `sinopse` | TEXT | desde a v1.1 |
-| `status` | TEXT | `QUERO_LER`, `LENDO` ou `LIDO` |
+| `status` | TEXT | `QUERO_LER`, `LENDO`, `LIDO`, `PAUSADO` ou `ABANDONADO` (os dois últimos desde a v1.5) |
 | `avaliacao` | INTEGER | 1 a 5, opcional |
 | `notas` | TEXT | anotações livres |
 | `adicionado_em`, `lido_em` | data | texto ISO 8601 no desktop, milissegundos no Android |
+| `lc`, `lc_data`, `lc_nome`, `lc_lembrete` | — | só no Android (v1.5): Leitura Coletiva |
+
+Livros sem ISBN usam como chave um id `SEMISBN-…`.
 
 ### Formato de exportação
 
@@ -271,6 +294,9 @@ Desde a v1.3 o app também grava as pastas, que o scanner desktop ignora:
 ```json
 "pastas": [ { "nome": "Favoritos", "isbns": ["9788533608818"] } ]
 ```
+
+e, em cada livro com Leitura Coletiva (v1.5),
+`"lc": { "data": "2027-01-15T23:00:00Z", "nome": "Clube", "lembrete": true }`.
 
 Ao importar, livros cujo ISBN já está na estante são mantidos como estão, e as
 pastas do arquivo são criadas (ou completadas, se já existirem).

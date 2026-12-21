@@ -72,7 +72,7 @@ import android.os.Build
 import java.io.File
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AjustesScreen(vm: AjustesViewModel) {
     val estado by vm.estado.collectAsStateWithLifecycle()
@@ -82,6 +82,8 @@ fun AjustesScreen(vm: AjustesViewModel) {
     val chaveGoogle by vm.chaveGoogle.collectAsStateWithLifecycle()
     val tema by vm.tema.collectAsStateWithLifecycle()
     val modoEscuro by vm.modoEscuro.collectAsStateWithLifecycle()
+    val statusAutomatico by vm.statusAutomatico.collectAsStateWithLifecycle()
+    val recentes by vm.recentes.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val links = LocalUriHandler.current
     val atualizador = vm.atualizador
@@ -139,6 +141,45 @@ fun AjustesScreen(vm: AjustesViewModel) {
                             onClick = { vm.definirModoEscuro(m) },
                             shape = SegmentedButtonDefaults.itemShape(i, ModoEscuro.entries.size),
                         ) { Text(m.rotulo) }
+                    }
+                }
+            }
+
+            // ---------- Escaneamento ----------
+            Secao("Escaneamento rápido") {
+                Text(
+                    "Com um status escolhido, cada livro encontrado entra direto na estante, sem confirmação. " +
+                        "Os últimos escaneados ficam numa lista abaixo da câmera (dá para desfazer).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text("Adicionar automaticamente como", style = MaterialTheme.typography.titleSmall)
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    androidx.compose.material3.FilterChip(
+                        selected = statusAutomatico == null,
+                        onClick = { vm.definirStatusAutomatico(null) },
+                        label = { Text("Desligado (perguntar)") },
+                    )
+                    io.github.luizfns.estante.data.StatusLeitura.entries.forEach { st ->
+                        androidx.compose.material3.FilterChip(
+                            selected = statusAutomatico == st,
+                            onClick = { vm.definirStatusAutomatico(st) },
+                            label = { Text(st.rotulo) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Text("Livros na lista abaixo da câmera", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+                val opcoes = listOf(5, 10, 20, 50)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    opcoes.forEachIndexed { i, n ->
+                        SegmentedButton(
+                            selected = n == recentes,
+                            onClick = { vm.definirRecentes(n) },
+                            shape = SegmentedButtonDefaults.itemShape(i, opcoes.size),
+                        ) { Text("$n") }
                     }
                 }
             }

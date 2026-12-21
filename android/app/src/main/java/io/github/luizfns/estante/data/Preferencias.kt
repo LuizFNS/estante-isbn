@@ -44,6 +44,31 @@ class Preferencias(context: Context) {
     private val _modoEscuro = MutableStateFlow(lerEnum(MODO_ESCURO, ModoEscuro.SISTEMA))
     val modoEscuro: StateFlow<ModoEscuro> = _modoEscuro.asStateFlow()
 
+    private val _statusAutomatico = MutableStateFlow(
+        prefs.getString(STATUS_AUTO, null)?.let { n -> StatusLeitura.entries.firstOrNull { it.name == n } }
+    )
+    /** Escaneamento rápido: livros encontrados entram direto com este status (null = perguntar). */
+    val statusAutomatico: StateFlow<StatusLeitura?> = _statusAutomatico.asStateFlow()
+
+    private val _recentes = MutableStateFlow(prefs.getInt(RECENTES, 10))
+    /** Quantos livros escaneados ficam na lista abaixo da câmera. */
+    val recentes: StateFlow<Int> = _recentes.asStateFlow()
+
+    fun definirStatusAutomatico(status: StatusLeitura?) {
+        prefs.edit().putString(STATUS_AUTO, status?.name).apply()
+        _statusAutomatico.value = status
+    }
+
+    fun definirRecentes(n: Int) {
+        prefs.edit().putInt(RECENTES, n).apply()
+        _recentes.value = n
+    }
+
+    /** Último estilo usado na imagem de compartilhamento (nome do enum). */
+    var estiloCompartilhar: String?
+        get() = prefs.getString(ESTILO_COMPARTILHAR, null)
+        set(v) = prefs.edit().putString(ESTILO_COMPARTILHAR, v).apply()
+
     private inline fun <reified E : Enum<E>> lerEnum(chave: String, padrao: E): E =
         prefs.getString(chave, null)?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: padrao
 
@@ -96,5 +121,8 @@ class Preferencias(context: Context) {
         const val VERIFICAR = "verificar_atualizacao"
         const val TEMA = "tema"
         const val MODO_ESCURO = "modo_escuro"
+        const val STATUS_AUTO = "status_automatico"
+        const val RECENTES = "recentes_scanner"
+        const val ESTILO_COMPARTILHAR = "estilo_compartilhar"
     }
 }

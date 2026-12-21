@@ -2,4 +2,6 @@
 <paths>
     <!-- APK baixado pela atualização do app -->
     <cache-path name="atualizacoes" path="atualizacoes/" />
+    <!-- imagens geradas para compartilhar status e anotações -->
+    <cache-path name="compartilhar" path="compartilhar/" />
 </paths>

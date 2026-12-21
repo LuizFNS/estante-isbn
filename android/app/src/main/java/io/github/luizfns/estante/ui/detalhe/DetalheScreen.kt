@@ -22,6 +22,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.InputChip
@@ -74,8 +76,11 @@ fun DetalheScreen(
     editar: () -> Unit,
     abrirGrupo: (Agrupamento, String) -> Unit,
     abrirPasta: (Long) -> Unit,
+    compartilhar: (modo: String) -> Unit,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val statusMudou by vm.statusMudou.collectAsStateWithLifecycle()
+    var configurarLc by rememberSaveable { mutableStateOf(false) }
     val completando by vm.completando.collectAsStateWithLifecycle()
     val mensagem by vm.mensagem.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -91,6 +96,17 @@ fun DetalheScreen(
 
     LaunchedEffect(ui) { if (ui == DetalheUi.Removido) voltar() }
 
+    // depois de mudar o status, oferece compartilhar a novidade
+    LaunchedEffect(statusMudou) {
+        val s = statusMudou ?: return@LaunchedEffect
+        vm.statusMudouExibido()
+        val r = snackbar.showSnackbar(
+            "Status: ${s.rotulo}", actionLabel = "Compartilhar", withDismissAction = true,
+            duration = androidx.compose.material3.SnackbarDuration.Long,
+        )
+        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) compartilhar("STATUS")
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -99,6 +115,9 @@ fun DetalheScreen(
                     IconButton(onClick = voltar) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
                 },
                 actions = {
+                    IconButton(onClick = { compartilhar("STATUS") }, enabled = ui is DetalheUi.Pronto) {
+                        Icon(Icons.Filled.Share, "Compartilhar")
+                    }
                     IconButton(onClick = editar, enabled = ui is DetalheUi.Pronto) {
                         Icon(Icons.Filled.Edit, "Editar informações")
                     }
@@ -123,6 +142,11 @@ fun DetalheScreen(
                 abrirGrupo = abrirGrupo,
                 abrirPasta = abrirPasta,
                 escolherPastas = { escolherPastas = true },
+                compartilharNota = { compartilhar("NOTA") },
+                ligarLc = {
+                    if (!estado.livro.lc) vm.definirLc(true)
+                    configurarLc = true
+                },
             )
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
@@ -131,6 +155,17 @@ fun DetalheScreen(
     }
 
     val pronto = ui as? DetalheUi.Pronto
+    if (configurarLc && pronto != null) {
+        DialogoLc(
+            livro = pronto.livro,
+            aoSalvar = { data, nome, lembrete ->
+                vm.definirLc(true, data, nome, lembrete)
+                configurarLc = false
+            },
+            aoRemover = { vm.definirLc(false); configurarLc = false },
+            aoCancelar = { configurarLc = false },
+        )
+    }
     if (escolherPastas && pronto != null) {
         DialogoPastas(
             pastas = pronto.todasPastas,
@@ -166,6 +201,8 @@ private fun Conteudo(
     abrirGrupo: (Agrupamento, String) -> Unit,
     abrirPasta: (Long) -> Unit,
     escolherPastas: () -> Unit,
+    compartilharNota: () -> Unit,
+    ligarLc: () -> Unit,
 ) {
     val livro = estado.livro
     var notas by rememberSaveable(livro.isbn) { mutableStateOf(livro.notas.orEmpty()) }
@@ -201,7 +238,7 @@ private fun Conteudo(
                     livro.editora,
                     livro.ano?.toString(),
                     livro.paginas?.let { "$it páginas" },
-                    "ISBN ${livro.isbn}",
+                    io.github.luizfns.estante.util.Isbn.rotulo(livro.isbn),
                 ).forEach {
                     Text(
                         it, style = MaterialTheme.typography.bodySmall,
@@ -251,6 +288,17 @@ private fun Conteudo(
         Spacer(Modifier.height(8.dp))
         SeletorStatus(livro.status, vm::mudarStatus)
 
+        Spacer(Modifier.height(12.dp))
+        if (livro.lc) {
+            CartaoLc(livro, aoConfigurar = ligarLc)
+        } else {
+            AssistChip(
+                onClick = ligarLc,
+                label = { Text("LC · Leitura coletiva") },
+                leadingIcon = { Icon(Icons.Filled.Groups, null, Modifier.size(18.dp)) },
+            )
+        }
+
         Spacer(Modifier.height(20.dp))
         Text("Sua avaliação", style = MaterialTheme.typography.titleSmall)
         Estrelas(livro.avaliacao, tamanho = 32.dp, aoMudar = vm::avaliar)
@@ -268,6 +316,14 @@ private fun Conteudo(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 TextButton(onClick = { notas = livro.notas.orEmpty() }) { Text("Descartar") }
                 TextButton(onClick = { vm.salvarNotas(notas) }) { Text("Salvar anotações") }
+            }
+        } else if (!livro.notas.isNullOrBlank()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = compartilharNota) {
+                    Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Compartilhar anotação")
+                }
             }
         }
 

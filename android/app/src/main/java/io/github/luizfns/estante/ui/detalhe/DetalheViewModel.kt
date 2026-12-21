@@ -36,7 +36,23 @@ class DetalheViewModel(private val repo: LivroRepository, estado: SavedStateHand
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetalheUi.Carregando)
 
     // Tudo pelo ISBN: o repositório lê o livro atual do banco antes de alterar.
-    fun mudarStatus(s: StatusLeitura) = viewModelScope.launch { repo.mudarStatus(isbn, s) }
+    /** Último status escolhido pelo usuário: a tela oferece compartilhar a mudança. */
+    private val _statusMudou = MutableStateFlow<StatusLeitura?>(null)
+    val statusMudou: StateFlow<StatusLeitura?> = _statusMudou.asStateFlow()
+
+    fun mudarStatus(s: StatusLeitura) = viewModelScope.launch {
+        val antes = (ui.value as? DetalheUi.Pronto)?.livro?.status
+        repo.mudarStatus(isbn, s)
+        if (antes != s) _statusMudou.value = s
+    }
+
+    fun statusMudouExibido() {
+        _statusMudou.value = null
+    }
+
+    /** Marca/atualiza a Leitura Coletiva (e agenda o aviso). */
+    fun definirLc(lc: Boolean, data: Long? = null, nome: String? = null, lembrete: Boolean = false) =
+        viewModelScope.launch { repo.definirLc(isbn, lc, data, nome, lembrete) }
     fun avaliar(nota: Int?) = viewModelScope.launch { repo.avaliar(isbn, nota) }
     fun salvarNotas(texto: String) = viewModelScope.launch { repo.anotar(isbn, texto) }
 

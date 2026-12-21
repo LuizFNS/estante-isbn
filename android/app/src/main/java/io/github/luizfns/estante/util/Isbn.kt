@@ -1,6 +1,20 @@
 package io.github.luizfns.estante.util
 
 object Isbn {
+    /**
+     * Livros sem ISBN (adicionados por nome ou à mão) recebem um identificador
+     * próprio, já que o ISBN é a chave da tabela. Ele nunca é mostrado como ISBN.
+     */
+    const val PREFIXO_SEM_ISBN = "SEMISBN-"
+
+    fun novoIdSemIsbn(): String =
+        PREFIXO_SEM_ISBN + java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+
+    fun temIsbn(id: String): Boolean = !id.startsWith(PREFIXO_SEM_ISBN)
+
+    /** Texto para exibir: "ISBN 978…" ou "Sem ISBN". */
+    fun rotulo(id: String): String = if (temIsbn(id)) "ISBN $id" else "Sem ISBN"
+
     fun limpar(codigo: String): String = codigo.uppercase().filter { it.isDigit() || it == 'X' }
 
     fun isbn13Valido(isbn: String): Boolean {

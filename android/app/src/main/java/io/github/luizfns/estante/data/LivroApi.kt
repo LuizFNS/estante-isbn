@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import io.github.luizfns.estante.util.Isbn
 import java.io.IOException
 
 /** Bases públicas consultadas (nenhuma exige chave de API). */
@@ -63,6 +64,79 @@ class LivroApi(
             capaUrl = d.capaUrl ?: buscaCapa.buscar(isbn, titulo, d.autor ?: ""),
             sinopse = d.sinopse,
         )
+    }
+
+    /**
+     * Busca por nome (título e, opcionalmente, autor) no Google Books e na Open
+     * Library ao mesmo tempo. Resultados sem ISBN recebem um id próprio
+     * ([Isbn.novoIdSemIsbn]). Lança IOException se as duas falharem.
+     */
+    suspend fun buscarPorTitulo(termo: String): List<Livro> = withContext(Dispatchers.IO) {
+        val t = termo.trim()
+        if (t.isEmpty()) return@withContext emptyList()
+        val (google, ol) = coroutineScope {
+            val g = async { runCatching { googleTitulo(t) } }
+            val o = async { runCatching { openLibraryTitulo(t) } }
+            g.await() to o.await()
+        }
+        if (google.isFailure && ol.isFailure) {
+            throw IOException("Sem conexão com as bases de livros", google.exceptionOrNull())
+        }
+        juntarResultados(google.getOrDefault(emptyList()), ol.getOrDefault(emptyList()))
+    }
+
+    private fun googleTitulo(termo: String): List<Livro> {
+        val raiz = getJson(
+            "https://www.googleapis.com/books/v1/volumes?q=${Http.codificar(termo)}" +
+                "&maxResults=20&printType=books" + parametroChaveGoogle(chaveGoogle())
+        ) ?: return emptyList()
+        val itens = raiz.optJSONArray("items") ?: return emptyList()
+        return (0 until itens.length()).mapNotNull { i ->
+            val v = itens.optJSONObject(i)?.optJSONObject("volumeInfo") ?: return@mapNotNull null
+            val titulo = v.texto("title") ?: return@mapNotNull null
+            val ids = v.optJSONArray("industryIdentifiers")
+            val isbn = (0 until (ids?.length() ?: 0)).mapNotNull { j ->
+                ids!!.optJSONObject(j)?.texto("identifier")?.let(Isbn::normalizar)
+            }.firstOrNull()
+            Livro(
+                isbn = isbn ?: Isbn.novoIdSemIsbn(),
+                titulo = v.texto("subtitle")?.let { "$titulo: $it" } ?: titulo,
+                autor = v.optJSONArray("authors")?.strings()?.take(3)?.joinToString(", ")?.ifBlank { null }
+                    ?: "Autor desconhecido",
+                editora = v.texto("publisher"),
+                ano = extrairAno(v.optString("publishedDate")),
+                paginas = v.optInt("pageCount").takeIf { it > 0 },
+                generos = v.optJSONArray("categories")?.strings().orEmpty().take(5),
+                capaUrl = v.capaGoogle(),
+                sinopse = v.texto("description"),
+            )
+        }
+    }
+
+    private fun openLibraryTitulo(termo: String): List<Livro> {
+        val raiz = getJson(
+            "https://openlibrary.org/search.json?q=${Http.codificar(termo)}&limit=15" +
+                "&fields=title,author_name,first_publish_year,number_of_pages_median,cover_i,isbn,publisher,subject"
+        ) ?: return emptyList()
+        val docs = raiz.optJSONArray("docs") ?: return emptyList()
+        return (0 until docs.length()).mapNotNull { i ->
+            val o = docs.optJSONObject(i) ?: return@mapNotNull null
+            val titulo = o.texto("title") ?: return@mapNotNull null
+            val isbns = o.optJSONArray("isbn")?.strings().orEmpty().mapNotNull(Isbn::normalizar)
+            // prefere uma edição brasileira quando houver
+            val isbn = isbns.firstOrNull { it.startsWith("97885") || it.startsWith("97865") } ?: isbns.firstOrNull()
+            Livro(
+                isbn = isbn ?: Isbn.novoIdSemIsbn(),
+                titulo = titulo,
+                autor = o.optJSONArray("author_name")?.strings()?.take(3)?.joinToString(", ")?.ifBlank { null }
+                    ?: "Autor desconhecido",
+                editora = o.optJSONArray("publisher")?.strings()?.firstOrNull(),
+                ano = o.optInt("first_publish_year").takeIf { it > 0 },
+                paginas = o.optInt("number_of_pages_median").takeIf { it > 0 },
+                generos = o.optJSONArray("subject")?.strings().orEmpty().take(5),
+                capaUrl = o.optLong("cover_i").takeIf { it > 0 }?.let { "https://covers.openlibrary.org/b/id/$it-M.jpg" },
+            )
+        }
     }
 
     /** Só a etapa de capa, para livros já cadastrados. */
@@ -152,6 +226,30 @@ class LivroApi(
                 ordem.add(0, Fonte.BRASIL_API)
             }
             return ordem.filter { it in ativas }
+        }
+
+        /**
+         * Junta as listas da busca por nome: Google Books primeiro, depois Open
+         * Library; repetidos (mesmo ISBN, ou mesmo título e autor) aparecem uma vez,
+         * completando os campos vazios do primeiro.
+         */
+        fun juntarResultados(vararg listas: List<Livro>): List<Livro> {
+            val saida = mutableListOf<Livro>()
+            fun chave(l: Livro) = Organizacao.normalizar(l.titulo.substringBefore(':')) + "|" +
+                Organizacao.normalizar(l.autor.substringBefore(','))
+            listas.flatMap { it }.forEach { l ->
+                val i = saida.indexOfFirst {
+                    (Isbn.temIsbn(l.isbn) && it.isbn == l.isbn) || chave(it) == chave(l)
+                }
+                if (i < 0) {
+                    saida += l
+                } else {
+                    val atual = saida[i]
+                    val comIsbn = if (!Isbn.temIsbn(atual.isbn) && Isbn.temIsbn(l.isbn)) atual.copy(isbn = l.isbn) else atual
+                    saida[i] = Organizacao.completar(comIsbn, l)
+                }
+            }
+            return saida
         }
 
         fun mesclar(resultados: List<DadosLivro>): DadosLivro {

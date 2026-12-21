@@ -391,6 +391,15 @@ private fun Livros(
                 label = { Text("${s.rotulo} (${ui.contagem[s] ?: 0})") },
             )
         }
+        if (ui.totalLc > 0) {
+            item {
+                FilterChip(
+                    selected = filtros.apenasLc,
+                    onClick = vm::alternarLc,
+                    label = { Text("LC (${ui.totalLc})") },
+                )
+            }
+        }
     }
     if (ui.generos.isNotEmpty()) {
         LazyRow(
@@ -420,7 +429,7 @@ private fun Livros(
         }
     }
 
-    val filtrando = filtros.status != null || filtros.genero != null || filtros.termo.isNotBlank()
+    val filtrando = filtros.status != null || filtros.genero != null || filtros.apenasLc || filtros.termo.isNotBlank()
     if (ui.livros.isEmpty()) {
         Column(
             Modifier.fillMaxWidth().padding(32.dp),

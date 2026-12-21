@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 class LivroRepository(
     private val db: EstanteDatabase,
     private val api: LivroApi,
+    private val lembretes: Lembretes? = null,
 ) {
     private val dao = db.livroDao()
     private val pastaDao = db.pastaDao()
@@ -19,6 +20,32 @@ class LivroRepository(
     suspend fun obterLocal(isbn: String): Livro? = dao.obter(isbn)
 
     suspend fun buscarOnline(isbn: String): Livro? = api.buscar(isbn)
+
+    suspend fun buscarPorTitulo(termo: String): List<Livro> = api.buscarPorTitulo(termo)
+
+    /**
+     * Completa um resultado da busca por nome com a busca por ISBN (sinopse,
+     * gêneros…). Sem ISBN ou sem conexão, devolve o próprio resultado.
+     */
+    suspend fun enriquecer(livro: Livro): Livro {
+        if (!io.github.luizfns.estante.util.Isbn.temIsbn(livro.isbn)) {
+            return if (livro.capaUrl != null) livro else livro.copy(capaUrl = runCatching { api.buscarCapa(livro) }.getOrNull())
+        }
+        val completo = runCatching { api.buscar(livro.isbn) }.getOrNull() ?: return livro
+        return Organizacao.completar(livro, completo)
+    }
+
+    // ---------- Leitura Coletiva ----------
+
+    suspend fun definirLc(isbn: String, lc: Boolean, data: Long?, nome: String?, lembrete: Boolean) {
+        dao.definirLc(isbn, lc, if (lc) data else null, if (lc) nome?.trim()?.ifEmpty { null } else null, lc && lembrete)
+        dao.obter(isbn)?.let { lembretes?.atualizar(it) }
+    }
+
+    /** Reagenda os avisos (ex.: depois de importar um backup). */
+    suspend fun reagendarLembretes() {
+        dao.lembretesFuturos(System.currentTimeMillis()).forEach { lembretes?.atualizar(it) }
+    }
 
     suspend fun adicionar(livro: Livro, status: StatusLeitura): Boolean {
         val agora = System.currentTimeMillis()
@@ -76,18 +103,24 @@ class LivroRepository(
     private suspend fun gravarDados(l: Livro) =
         dao.definirDados(l.isbn, l.titulo, l.autor, l.editora, l.ano, l.paginas, l.generos, l.capaUrl, l.sinopse)
 
-    suspend fun remover(livro: Livro) = db.withTransaction {
-        pastaDao.desvincularLivro(livro.isbn)
-        dao.remover(livro)
+    suspend fun remover(livro: Livro) {
+        db.withTransaction {
+            pastaDao.desvincularLivro(livro.isbn)
+            dao.remover(livro)
+        }
+        lembretes?.cancelar(livro.isbn)
     }
 
     // ---------- em lote (seleção múltipla) ----------
 
-    suspend fun removerLivros(isbns: Collection<String>) = db.withTransaction {
-        isbns.forEach { isbn ->
-            pastaDao.desvincularLivro(isbn)
-            dao.obter(isbn)?.let { dao.remover(it) }
+    suspend fun removerLivros(isbns: Collection<String>) {
+        db.withTransaction {
+            isbns.forEach { isbn ->
+                pastaDao.desvincularLivro(isbn)
+                dao.obter(isbn)?.let { dao.remover(it) }
+            }
         }
+        isbns.forEach { lembretes?.cancelar(it) }
     }
 
     suspend fun mudarStatus(isbns: Collection<String>, status: StatusLeitura) = db.withTransaction {
@@ -160,6 +193,6 @@ class LivroRepository(
             val existentes = dao.isbns().toSet()
             dados.pastas.forEach { (nome, isbns) -> criarPastaCom(nome, isbns.filter { it in existentes }) }
             novos
-        }
+        }.also { reagendarLembretes() }
     }
 }
