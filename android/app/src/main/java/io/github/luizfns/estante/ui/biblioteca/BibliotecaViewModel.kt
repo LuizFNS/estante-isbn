@@ -28,6 +28,9 @@ enum class Ordem(val rotulo: String) {
 
 enum class Visao(val rotulo: String) { LIVROS("Livros"), PASTAS("Pastas") }
 
+/** Chave de seleção de uma pasta: "p<id>" (do usuário) ou "a<nome>" (automática). */
+fun chave(g: Grupo): String = g.pastaId?.let { "p$it" } ?: "a${g.nome}"
+
 data class Filtros(
     val termo: String = "",
     val status: StatusLeitura? = null,
@@ -141,6 +144,91 @@ class BibliotecaViewModel(private val repo: LivroRepository) : ViewModel() {
             _mensagem.value = "Pastas atualizadas (${sel.size} livro(s))"
             limparSelecao()
         }.onFailure { _mensagem.value = "Não foi possível salvar: ${it.message}" }
+    }
+
+    fun excluirSelecionados() = viewModelScope.launch {
+        val sel = _selecionados.value
+        _mensagem.value = runCatching { repo.removerLivros(sel); "${sel.size} livro(s) removido(s) da estante" }
+            .getOrElse { "Não foi possível remover: ${it.message}" }
+        limparSelecao()
+    }
+
+    fun mudarStatusSelecionados(status: StatusLeitura) = viewModelScope.launch {
+        val sel = _selecionados.value
+        repo.mudarStatus(sel, status)
+        _mensagem.value = "${sel.size} livro(s) marcado(s) como \"${status.rotulo}\""
+        limparSelecao()
+    }
+
+    // ---------- seleção de pastas ----------
+
+    /** Chaves das pastas selecionadas: "p<id>" para pastas do usuário, "a<nome>" para automáticas. */
+    private val _pastasSelecionadas = MutableStateFlow<Set<String>>(emptySet())
+    val pastasSelecionadas: StateFlow<Set<String>> = _pastasSelecionadas.asStateFlow()
+
+    fun alternarPasta(chave: String) {
+        _pastasSelecionadas.value = _pastasSelecionadas.value.let { if (chave in it) it - chave else it + chave }
+    }
+
+    fun limparSelecaoPastas() {
+        _pastasSelecionadas.value = emptySet()
+    }
+
+    fun selecionarTodasPastas() {
+        _pastasSelecionadas.value = ui.value.pastas.map { chave(it) }.toSet()
+    }
+
+    private fun idsSelecionados(): List<Long> =
+        _pastasSelecionadas.value.filter { it.startsWith("p") }.mapNotNull { it.drop(1).toLongOrNull() }
+
+    private fun automaticasSelecionadas(): List<Grupo> {
+        val nomes = _pastasSelecionadas.value.filter { it.startsWith("a") }.map { it.drop(1) }.toSet()
+        return ui.value.automaticas.filter { it.nome in nomes }
+    }
+
+    fun excluirPastasSelecionadas() = viewModelScope.launch {
+        val ids = idsSelecionados()
+        repo.removerPastas(ids)
+        _mensagem.value = "${ids.size} pasta(s) excluída(s). Os livros continuam na estante."
+        limparSelecaoPastas()
+    }
+
+    /** Transforma as pastas automáticas selecionadas em pastas do usuário. */
+    fun salvarAutomaticasSelecionadas() = viewModelScope.launch {
+        val grupos = automaticasSelecionadas()
+        grupos.forEach { g -> repo.criarPastaCom(g.nome, g.livros.map { it.isbn }) }
+        _mensagem.value = "${grupos.size} pasta(s) salva(s) em Minhas pastas"
+        limparSelecaoPastas()
+    }
+
+    /** Junta as pastas selecionadas (do usuário e automáticas) numa pasta nova ou existente. */
+    fun juntarPastasSelecionadas(nome: String) = viewModelScope.launch {
+        val membros = ui.value.pastas.filter { chave(it) in _pastasSelecionadas.value }.flatMap { it.livros } +
+            automaticasSelecionadas().flatMap { it.livros }
+        repo.criarPastaCom(nome, membros.map { it.isbn }.toSet())
+        _mensagem.value = "Pasta \"$nome\" com ${membros.distinctBy { it.isbn }.size} livro(s)"
+        limparSelecaoPastas()
+    }
+
+    /** Livros das pastas selecionadas, para mudar o status de todos de uma vez. */
+    fun mudarStatusDasPastas(status: StatusLeitura) = viewModelScope.launch {
+        val isbns = (ui.value.pastas.filter { chave(it) in _pastasSelecionadas.value } + automaticasSelecionadas())
+            .flatMap { it.livros }.map { it.isbn }.toSet()
+        repo.mudarStatus(isbns, status)
+        _mensagem.value = "${isbns.size} livro(s) marcado(s) como \"${status.rotulo}\""
+        limparSelecaoPastas()
+    }
+
+    fun renomearPastaSelecionada(nome: String) = viewModelScope.launch {
+        val id = idsSelecionados().singleOrNull() ?: return@launch
+        _mensagem.value = if (repo.renomearPasta(id, nome)) "Pasta renomeada" else "Já existe uma pasta com esse nome"
+        limparSelecaoPastas()
+    }
+
+    fun mudarVisao(v: Visao) {
+        limparSelecao()
+        limparSelecaoPastas()
+        visao.value = v
     }
 
     // ---------- pastas ----------

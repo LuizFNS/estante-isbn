@@ -71,6 +71,16 @@ object Organizacao {
             .filter { it.nome != Agrupamento.GENERO.vazio }
             .map { it.nome to it.livros.size }
 
+    /**
+     * Pastas de "Criar pastas por gênero": só os [porLivro] primeiros gêneros de
+     * cada livro contam (os primeiros são os mais relevantes nas fontes; os
+     * demais costumam ser classificações muito específicas). Devolve nome → ISBNs.
+     */
+    fun pastasPorGenero(livros: List<Livro>, porLivro: Int = 2): List<Pair<String, List<String>>> =
+        agrupar(livros.map { it.copy(generos = it.generos.take(porLivro)) }, Agrupamento.GENERO)
+            .filter { it.nome != Agrupamento.GENERO.vazio }
+            .map { g -> g.nome to g.livros.map { it.isbn } }
+
     fun temGenero(livro: Livro, genero: String): Boolean {
         val alvo = normalizar(genero)
         return livro.generos.any { normalizar(it) == alvo }

@@ -64,4 +64,19 @@ class OrganizacaoTest {
         assertEquals(4, r.avaliacao)
         assertEquals("ótimo", r.notas)
     }
+
+    @Test
+    fun pastasPorGeneroUsaSoOsDoisPrimeirosGenerosDeCadaLivro() {
+        val livros = listOf(
+            livro("1", generos = listOf("Fantasia", "Aventura", "Ficção juvenil", "Dragões")),
+            livro("2", generos = listOf("aventura", "Romance", "Fantasia")),
+            livro("3"),
+        )
+        val pastas = Organizacao.pastasPorGenero(livros).toMap()
+        assertEquals(setOf("Aventura", "Fantasia", "Romance"), pastas.keys)
+        assertEquals(listOf("1", "2"), pastas["Aventura"])
+        // o livro 2 tem Fantasia só como 3º gênero: não entra
+        assertEquals(listOf("1"), pastas["Fantasia"])
+        assertEquals(listOf("2"), pastas["Romance"])
+    }
 }

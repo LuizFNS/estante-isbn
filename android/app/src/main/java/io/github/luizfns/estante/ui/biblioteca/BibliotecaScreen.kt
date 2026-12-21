@@ -81,7 +81,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luizfns.estante.data.Agrupamento
 import io.github.luizfns.estante.data.Grupo
 import io.github.luizfns.estante.data.StatusLeitura
+import io.github.luizfns.estante.ui.componentes.BarraSelecao
+import io.github.luizfns.estante.ui.componentes.BotaoMudarStatus
 import io.github.luizfns.estante.ui.componentes.CabecalhoDegrade
+import io.github.luizfns.estante.ui.componentes.DialogoConfirmar
+import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.automirrored.filled.CallMerge
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import io.github.luizfns.estante.ui.componentes.CartaoLivro
 import io.github.luizfns.estante.ui.componentes.CartaoPasta
 import io.github.luizfns.estante.ui.componentes.DialogoNomePasta
@@ -109,7 +116,15 @@ fun BibliotecaScreen(
     var menuOrdem by remember { mutableStateOf(false) }
     var novaPasta by rememberSaveable { mutableStateOf(false) }
     var escolherPastas by rememberSaveable { mutableStateOf(false) }
+    val pastasSel by vm.pastasSelecionadas.collectAsStateWithLifecycle()
     val selecionando = selecionados.isNotEmpty()
+    val selecionandoPastas = pastasSel.isNotEmpty()
+    var confirmarExclusao by rememberSaveable { mutableStateOf(false) }
+    var confirmarExclusaoPastas by rememberSaveable { mutableStateOf(false) }
+    var juntarPastas by rememberSaveable { mutableStateOf(false) }
+    var renomearPasta by rememberSaveable { mutableStateOf(false) }
+    val pastasManuaisSel = pastasSel.count { it.startsWith("p") }
+    val automaticasSel = pastasSel.count { it.startsWith("a") }
 
     val exportar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) vm.exportar { json ->
@@ -133,28 +148,45 @@ fun BibliotecaScreen(
         }
     }
     BackHandler(enabled = selecionando) { vm.limparSelecao() }
+    BackHandler(enabled = selecionandoPastas) { vm.limparSelecaoPastas() }
 
     Scaffold(
         topBar = {
             if (selecionando) {
-                TopAppBar(
-                    title = { Text("${selecionados.size} selecionado(s)") },
-                    navigationIcon = {
-                        IconButton(onClick = vm::limparSelecao) { Icon(Icons.Filled.Close, "Cancelar seleção") }
-                    },
-                    actions = {
-                        IconButton(onClick = vm::selecionarTodos) { Icon(Icons.Filled.SelectAll, "Selecionar todos") }
-                        IconButton(onClick = { escolherPastas = true }) {
-                            Icon(Icons.Filled.CreateNewFolder, "Adicionar à pasta")
+                BarraSelecao(selecionados.size, vm::limparSelecao) {
+                    IconButton(onClick = vm::selecionarTodos) { Icon(Icons.Filled.SelectAll, "Selecionar todos") }
+                    IconButton(onClick = { escolherPastas = true }) {
+                        Icon(Icons.Filled.CreateNewFolder, "Adicionar à pasta")
+                    }
+                    BotaoMudarStatus(vm::mudarStatusSelecionados)
+                    IconButton(onClick = { confirmarExclusao = true }) {
+                        Icon(Icons.Filled.Delete, "Remover da estante")
+                    }
+                }
+            } else if (selecionandoPastas) {
+                BarraSelecao(pastasSel.size, vm::limparSelecaoPastas) {
+                    if (pastasManuaisSel == 1 && automaticasSel == 0) {
+                        IconButton(onClick = { renomearPasta = true }) {
+                            Icon(Icons.Filled.DriveFileRenameOutline, "Renomear")
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                )
+                    }
+                    if (automaticasSel > 0) {
+                        IconButton(onClick = vm::salvarAutomaticasSelecionadas) {
+                            Icon(Icons.Filled.BookmarkAdd, "Salvar em Minhas pastas")
+                        }
+                    }
+                    if (pastasSel.size > 1) {
+                        IconButton(onClick = { juntarPastas = true }) {
+                            Icon(Icons.AutoMirrored.Filled.CallMerge, "Juntar numa pasta")
+                        }
+                    }
+                    BotaoMudarStatus(vm::mudarStatusDasPastas)
+                    if (pastasManuaisSel > 0) {
+                        IconButton(onClick = { confirmarExclusaoPastas = true }) {
+                            Icon(Icons.Filled.Delete, "Excluir pastas")
+                        }
+                    }
+                }
             } else {
                 CabecalhoDegrade(
                     titulo = "Minha estante",
@@ -218,7 +250,7 @@ fun BibliotecaScreen(
                             Visao.entries.forEachIndexed { i, v ->
                                 SegmentedButton(
                                     selected = visao == v,
-                                    onClick = { vm.visao.value = v },
+                                    onClick = { vm.mudarVisao(v) },
                                     shape = SegmentedButtonDefaults.itemShape(i, Visao.entries.size),
                                     colors = SegmentedButtonDefaults.colors(
                                         activeContainerColor = MaterialTheme.colorScheme.surface,
@@ -241,8 +273,10 @@ fun BibliotecaScreen(
                 else -> Pastas(
                     ui = ui,
                     agrupamento = agrupamento,
-                    aoAgrupar = { vm.agrupamento.value = it },
-                    abrirPasta = abrirPasta,
+                    aoAgrupar = { vm.limparSelecaoPastas(); vm.agrupamento.value = it },
+                    selecionadas = pastasSel,
+                    aoClicarPasta = { g -> if (selecionandoPastas) vm.alternarPasta(chave(g)) else abrirPasta(g) },
+                    aoSegurarPasta = { g -> vm.alternarPasta(chave(g)) },
                     novaPasta = { novaPasta = true },
                     criarPorGenero = vm::criarPastasPorGenero,
                 )
@@ -255,6 +289,42 @@ fun BibliotecaScreen(
             titulo = "Nova pasta",
             aoConfirmar = { vm.criarPasta(it); novaPasta = false },
             aoCancelar = { novaPasta = false },
+        )
+    }
+    if (confirmarExclusao && selecionando) {
+        DialogoConfirmar(
+            titulo = "Remover ${selecionados.size} livro(s)?",
+            texto = "Os livros, as avaliações e as anotações serão apagados da estante e das pastas.",
+            confirmar = "Remover",
+            aoConfirmar = { confirmarExclusao = false; vm.excluirSelecionados() },
+            aoCancelar = { confirmarExclusao = false },
+        )
+    }
+    if (confirmarExclusaoPastas && selecionandoPastas) {
+        DialogoConfirmar(
+            titulo = "Excluir $pastasManuaisSel pasta(s)?",
+            texto = "Só as pastas são apagadas; os livros continuam na estante." +
+                if (automaticasSel > 0) " Pastas automáticas não são excluídas." else "",
+            confirmar = "Excluir",
+            aoConfirmar = { confirmarExclusaoPastas = false; vm.excluirPastasSelecionadas() },
+            aoCancelar = { confirmarExclusaoPastas = false },
+        )
+    }
+    if (juntarPastas && selecionandoPastas) {
+        DialogoNomePasta(
+            titulo = "Juntar ${pastasSel.size} pastas",
+            confirmar = "Juntar",
+            aoConfirmar = { vm.juntarPastasSelecionadas(it); juntarPastas = false },
+            aoCancelar = { juntarPastas = false },
+        )
+    }
+    if (renomearPasta && selecionandoPastas) {
+        DialogoNomePasta(
+            titulo = "Renomear pasta",
+            inicial = ui.pastas.firstOrNull { chave(it) in pastasSel }?.nome.orEmpty(),
+            confirmar = "Salvar",
+            aoConfirmar = { vm.renomearPastaSelecionada(it); renomearPasta = false },
+            aoCancelar = { renomearPasta = false },
         )
     }
     if (escolherPastas && selecionando) {
@@ -376,7 +446,7 @@ private fun Livros(
         if (selecionados.isEmpty() && ui.livros.size > 1) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    "Dica: toque e segure um livro para selecionar vários e colocá-los em pastas.",
+                    "Dica: toque e segure um livro para selecionar vários (pastas, status ou remover).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp),
@@ -400,7 +470,9 @@ private fun Pastas(
     ui: BibliotecaUi,
     agrupamento: Agrupamento,
     aoAgrupar: (Agrupamento) -> Unit,
-    abrirPasta: (Grupo) -> Unit,
+    selecionadas: Set<String>,
+    aoClicarPasta: (Grupo) -> Unit,
+    aoSegurarPasta: (Grupo) -> Unit,
     novaPasta: () -> Unit,
     criarPorGenero: () -> Unit,
 ) {
@@ -411,7 +483,7 @@ private fun Pastas(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Titulo("Minhas pastas") {
+            Titulo("Minhas pastas", if (ui.pastas.isNotEmpty()) "Toque e segure para selecionar várias" else null) {
                 TextButton(onClick = novaPasta) {
                     Icon(Icons.Filled.CreateNewFolder, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
@@ -443,7 +515,9 @@ private fun Pastas(
                 }
             }
         } else {
-            items(ui.pastas, key = { "p${it.pastaId}" }) { g -> CartaoPasta(g, { abrirPasta(g) }) }
+            items(ui.pastas, key = { "p${it.pastaId}" }) { g ->
+                CartaoPasta(g, { aoClicarPasta(g) }, selecionado = chave(g) in selecionadas, aoSegurar = { aoSegurarPasta(g) })
+            }
         }
 
         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -451,7 +525,7 @@ private fun Pastas(
                 Spacer(Modifier.height(8.dp))
                 Titulo("Organização automática")
                 Text(
-                    "Agrupadas pelos dados dos livros. Abra uma e toque em salvar para transformá-la em pasta.",
+                    "Agrupadas pelos dados dos livros. Toque e segure para selecionar várias e salvá-las, juntá-las ou mudar o status dos livros.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -470,14 +544,21 @@ private fun Pastas(
                 }
             }
         }
-        items(ui.automaticas, key = { "a${agrupamento.name}${it.nome}" }) { g -> CartaoPasta(g, { abrirPasta(g) }) }
+        items(ui.automaticas, key = { "a${agrupamento.name}${it.nome}" }) { g ->
+            CartaoPasta(g, { aoClicarPasta(g) }, selecionado = chave(g) in selecionadas, aoSegurar = { aoSegurarPasta(g) })
+        }
     }
 }
 
 @Composable
-private fun Titulo(texto: String, acao: @Composable () -> Unit = {}) {
+private fun Titulo(texto: String, dica: String? = null, acao: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(texto, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f)) {
+            Text(texto, style = MaterialTheme.typography.titleLarge)
+            if (dica != null) {
+                Text(dica, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
         acao()
     }
 }

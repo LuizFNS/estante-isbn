@@ -100,6 +100,20 @@ class PastaViewModel(private val repo: LivroRepository, estado: SavedStateHandle
         _mensagem.value = "${sel.size} livro(s) tirado(s) da pasta"
     }
 
+    fun mudarStatusSelecionados(status: io.github.luizfns.estante.data.StatusLeitura) = viewModelScope.launch {
+        val sel = _selecionados.value
+        repo.mudarStatus(sel, status)
+        limparSelecao()
+        _mensagem.value = "${sel.size} livro(s) marcado(s) como \"${status.rotulo}\""
+    }
+
+    fun excluirSelecionadosDaEstante() = viewModelScope.launch {
+        val sel = _selecionados.value
+        repo.removerLivros(sel)
+        limparSelecao()
+        _mensagem.value = "${sel.size} livro(s) removido(s) da estante"
+    }
+
     /** Transforma a pasta automática em pasta do usuário (com os mesmos livros). */
     fun salvarComoPasta() = viewModelScope.launch {
         val p = pronta() ?: return@launch

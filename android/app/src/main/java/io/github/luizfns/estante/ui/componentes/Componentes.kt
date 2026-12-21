@@ -28,7 +28,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -212,13 +217,23 @@ fun CartaoLivro(
 }
 
 /** Cartão de pasta com as capas dos primeiros livros em leque. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun CartaoPasta(grupo: Grupo, aoClicar: () -> Unit, modifier: Modifier = Modifier) {
+fun CartaoPasta(
+    grupo: Grupo,
+    aoClicar: () -> Unit,
+    modifier: Modifier = Modifier,
+    selecionado: Boolean = false,
+    aoSegurar: (() -> Unit)? = null,
+) {
     Surface(
-        onClick = aoClicar,
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = modifier.fillMaxWidth(),
+        color = if (selecionado) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        border = if (selecionado) androidx.compose.foundation.BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .combinedClickable(onClick = aoClicar, onLongClick = aoSegurar, onLongClickLabel = "Selecionar"),
     ) {
         Column(Modifier.padding(12.dp)) {
             Box(
@@ -251,6 +266,16 @@ fun CartaoPasta(grupo: Grupo, aoClicar: () -> Unit, modifier: Modifier = Modifie
                             sombra = 6.dp,
                         )
                     }
+                }
+                if (selecionado) {
+                    Icon(
+                        Icons.Filled.CheckCircle, "Selecionada",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .background(MaterialTheme.colorScheme.surface, CircleShape),
+                    )
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -314,6 +339,68 @@ fun CabecalhoDegrade(
         )
         abaixo()
     }
+}
+
+/** Barra que substitui o cabeçalho enquanto há itens selecionados (toque longo). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BarraSelecao(
+    quantidade: Int,
+    aoFechar: () -> Unit,
+    acoes: @Composable RowScope.() -> Unit,
+) {
+    TopAppBar(
+        title = { Text(if (quantidade == 1) "1 selecionado" else "$quantidade selecionados") },
+        navigationIcon = { IconButton(onClick = aoFechar) { Icon(Icons.Filled.Close, "Cancelar seleção") } },
+        actions = acoes,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            navigationIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            actionIconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    )
+}
+
+/** Botão que abre um menu para mudar o status de vários livros de uma vez. */
+@Composable
+fun BotaoMudarStatus(aoEscolher: (StatusLeitura) -> Unit) {
+    var aberto by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { aberto = true }) { Icon(Icons.Filled.Bookmarks, "Mudar status") }
+        DropdownMenu(expanded = aberto, onDismissRequest = { aberto = false }) {
+            Text(
+                "Marcar como",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            StatusLeitura.entries.forEach { s ->
+                DropdownMenuItem(text = { Text(s.rotulo) }, onClick = { aberto = false; aoEscolher(s) })
+            }
+        }
+    }
+}
+
+/** Confirmação para ações que apagam algo. */
+@Composable
+fun DialogoConfirmar(
+    titulo: String,
+    texto: String,
+    confirmar: String,
+    aoConfirmar: () -> Unit,
+    aoCancelar: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = aoCancelar,
+        icon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
+        title = { Text(titulo) },
+        text = { Text(texto) },
+        confirmButton = {
+            TextButton(onClick = aoConfirmar) { Text(confirmar, color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = aoCancelar) { Text("Cancelar") } },
+    )
 }
 
 /** Pede o nome de uma pasta (criar ou renomear). */

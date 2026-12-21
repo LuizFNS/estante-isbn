@@ -39,16 +39,22 @@ desconhecidas). Requer Android 8.0 ou superior.
   [Fontes de consulta](#fontes-de-consulta). Se nenhuma base conhecer o ISBN,
   dá para adicionar com título e autor digitados.
 - **Estante**: grade de capas com busca (título, autor, gênero ou ISBN, sem
-  diferenciar acentos), filtros por status e por gênero e ordenação. Toque e
-  segure um livro para selecionar vários e colocá-los em pastas de uma vez.
+  diferenciar acentos), filtros por status e por gênero e ordenação.
+- **Seleção múltipla** (toque e segure):
+  - **Livros** (na estante ou dentro de uma pasta): colocar em pastas, mudar o
+    status, tirar da pasta ou remover da estante, todos de uma vez.
+  - **Pastas**: excluir várias, renomear, juntar numa pasta só, salvar pastas
+    automáticas em Minhas pastas e mudar o status de todos os livros delas.
+  - Remover livros ou excluir pastas sempre pede confirmação.
 - **Pastas** (aba Pastas da estante):
   - **Minhas pastas**: crie, renomeie e exclua pastas como "Favoritos" ou
     "Emprestados" e coloque os livros que quiser. Um livro pode estar em
     várias pastas; excluir uma pasta não apaga os livros.
   - **Organização automática**: pastas montadas sozinhas por **gênero**,
     **autor**, **editora** ou **década**. Qualquer uma pode ser salva como
-    pasta sua, e "Criar pastas por gênero" gera uma pasta para cada gênero da
-    estante de uma vez.
+    pasta sua. "Criar pastas por gênero" gera as pastas de uma vez usando só o
+    1º e o 2º gênero de cada livro (os demais costumam ser classificações
+    muito específicas e criariam pastas demais).
   - Na tela do livro, "Adicionar à pasta" sugere pastas com os gêneros e os
     autores dele. Tocar num gênero ou no autor abre os livros relacionados.
 - **Detalhes do livro**: sinopse, status (Quero ler / Lendo / Lido), avaliação

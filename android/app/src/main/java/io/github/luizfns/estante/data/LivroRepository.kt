@@ -81,6 +81,23 @@ class LivroRepository(
         dao.remover(livro)
     }
 
+    // ---------- em lote (seleção múltipla) ----------
+
+    suspend fun removerLivros(isbns: Collection<String>) = db.withTransaction {
+        isbns.forEach { isbn ->
+            pastaDao.desvincularLivro(isbn)
+            dao.obter(isbn)?.let { dao.remover(it) }
+        }
+    }
+
+    suspend fun mudarStatus(isbns: Collection<String>, status: StatusLeitura) = db.withTransaction {
+        isbns.forEach { mudarStatus(it, status) }
+    }
+
+    suspend fun removerPastas(ids: Collection<Long>) = db.withTransaction {
+        ids.forEach { removerPasta(it) }
+    }
+
     // ---------- pastas ----------
 
     /** Cria a pasta (ou reaproveita uma com o mesmo nome) e devolve o id. */
@@ -117,13 +134,13 @@ class LivroRepository(
         id
     }
 
-    /** Uma pasta para cada gênero da estante, com os livros daquele gênero. Devolve quantas foram criadas. */
+    /**
+     * Uma pasta para cada gênero, considerando só o 1º e o 2º gênero de cada livro.
+     * Devolve quantas pastas novas foram criadas.
+     */
     suspend fun criarPastasPorGenero(): Int = db.withTransaction {
-        val livros = dao.todos()
         val antes = pastaDao.pastas().size
-        Organizacao.agrupar(livros, Agrupamento.GENERO)
-            .filter { it.nome != Agrupamento.GENERO.vazio }
-            .forEach { g -> criarPastaCom(g.nome, g.livros.map { it.isbn }) }
+        Organizacao.pastasPorGenero(dao.todos()).forEach { (nome, isbns) -> criarPastaCom(nome, isbns) }
         pastaDao.pastas().size - antes
     }
 

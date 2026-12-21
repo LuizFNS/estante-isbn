@@ -66,7 +66,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luizfns.estante.data.Livro
 import io.github.luizfns.estante.data.Organizacao
+import io.github.luizfns.estante.ui.componentes.BarraSelecao
+import io.github.luizfns.estante.ui.componentes.BotaoMudarStatus
 import io.github.luizfns.estante.ui.componentes.CabecalhoDegrade
+import io.github.luizfns.estante.ui.componentes.DialogoConfirmar
 import io.github.luizfns.estante.ui.componentes.Capa
 import io.github.luizfns.estante.ui.componentes.CartaoLivro
 import io.github.luizfns.estante.ui.componentes.DialogoNomePasta
@@ -83,6 +86,7 @@ fun PastaScreen(vm: PastaViewModel, voltar: () -> Unit, abrirLivro: (String) -> 
     var renomear by rememberSaveable { mutableStateOf(false) }
     var excluir by rememberSaveable { mutableStateOf(false) }
     var adicionar by rememberSaveable { mutableStateOf(false) }
+    var excluirLivros by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(mensagem) {
         mensagem?.let { snackbar.showSnackbar(it); vm.mensagemExibida() }
@@ -96,22 +100,17 @@ fun PastaScreen(vm: PastaViewModel, voltar: () -> Unit, abrirLivro: (String) -> 
     Scaffold(
         topBar = {
             if (selecionados.isNotEmpty()) {
-                TopAppBar(
-                    title = { Text("${selecionados.size} selecionado(s)") },
-                    navigationIcon = {
-                        IconButton(onClick = vm::limparSelecao) { Icon(Icons.Filled.Close, "Cancelar seleção") }
-                    },
-                    actions = {
-                        TextButton(onClick = vm::removerSelecionados) {
-                            Icon(Icons.Filled.FolderOff, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Tirar da pasta")
+                BarraSelecao(selecionados.size, vm::limparSelecao) {
+                    if (manual) {
+                        IconButton(onClick = vm::removerSelecionados) {
+                            Icon(Icons.Filled.FolderOff, "Tirar da pasta")
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                )
+                    }
+                    BotaoMudarStatus(vm::mudarStatusSelecionados)
+                    IconButton(onClick = { excluirLivros = true }) {
+                        Icon(Icons.Filled.Delete, "Remover da estante")
+                    }
+                }
             } else {
                 CabecalhoDegrade(
                     titulo = p?.nome.orEmpty(),
@@ -192,13 +191,22 @@ fun PastaScreen(vm: PastaViewModel, voltar: () -> Unit, abrirLivro: (String) -> 
                         livro = livro,
                         selecionado = livro.isbn in selecionados,
                         aoClicar = { if (selecionando) vm.alternarSelecao(livro.isbn) else abrirLivro(livro.isbn) },
-                        aoSegurar = if (manual) ({ vm.alternarSelecao(livro.isbn) }) else null,
+                        aoSegurar = { vm.alternarSelecao(livro.isbn) },
                     )
                 }
             }
         }
     }
 
+    if (excluirLivros && selecionados.isNotEmpty()) {
+        DialogoConfirmar(
+            titulo = "Remover ${selecionados.size} livro(s) da estante?",
+            texto = "Os livros, as avaliações e as anotações serão apagados da estante e de todas as pastas.",
+            confirmar = "Remover",
+            aoConfirmar = { excluirLivros = false; vm.excluirSelecionadosDaEstante() },
+            aoCancelar = { excluirLivros = false },
+        )
+    }
     if (renomear && p != null) {
         DialogoNomePasta(
             titulo = "Renomear pasta",
