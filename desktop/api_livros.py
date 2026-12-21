@@ -28,7 +28,7 @@ TIMEOUT = 8
 FONTES = ("openlibrary", "olbusca", "googlebooks", "brasilapi")
 FONTES_CAPA = ("capa_ol_isbn", "capa_google_titulo", "capa_ol_titulo")
 CAMPOS = ("titulo", "autor", "editora", "ano", "paginas", "capa_url", "sinopse")
-HEADERS = {"User-Agent": "EstanteISBN/1.1"}
+HEADERS = {"User-Agent": "MyGrimoire/1.1"}
 
 
 def _get(url, params=None):

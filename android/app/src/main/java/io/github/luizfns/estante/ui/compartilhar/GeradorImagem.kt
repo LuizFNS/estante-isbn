@@ -157,7 +157,7 @@ object GeradorImagem {
 
         // ---- assinatura ----
         val assinatura = sans(30f, if (escuro || c.fundo == Fundo.INSTAGRAM) 0xE6FFFFFF.toInt() else 0x992B1A20.toInt(), true, 0.12f)
-        val marca = "📚  ESTANTE ISBN"
+        val marca = "✦  MYGRIMOIRE  ✦"
         cv.drawText(marca, w / 2f - assinatura.measureText(marca) / 2, h - (if (compacto) 52f else 150f), assinatura)
         return bmp
     }

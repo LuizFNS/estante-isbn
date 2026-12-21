@@ -1,4 +1,6 @@
-# Estante ISBN
+# MyGrimoire
+
+> Antes chamado Estante ISBN. O repositório continua `estante-isbn`.
 
 Leia o código de barras de um livro e ele vai para a sua estante: título, autor,
 editora, ano, páginas, gêneros e capa são buscados automaticamente pelo ISBN.
@@ -22,7 +24,7 @@ As regras de dados, de layout e de release estão em [ESPECIFICACAO.md](ESPECIFI
 
 ### Instalar
 
-Baixe o `estante-isbn-vX.Y.Z.apk` na [página de releases](../../releases/latest)
+Baixe o `mygrimoire-vX.Y.Z.apk` na [página de releases](../../releases/latest)
 e abra no celular (é preciso permitir a instalação de apps de fontes
 desconhecidas). Requer Android 8.0 ou superior.
 
@@ -50,11 +52,13 @@ desconhecidas). Requer Android 8.0 ou superior.
   completam (cada campo vem da primeira fonte que o tiver). Veja
   [Fontes de consulta](#fontes-de-consulta). Se nenhuma base conhecer o ISBN,
   dá para adicionar com título e autor digitados.
-- **Estante**: grade de capas com busca (título, autor, gênero ou ISBN, sem
-  diferenciar acentos). A tela mostra só o essencial:
-  - atalhos para **Todos**, **Lendo**, **Quero ler** e **Lido**;
-  - o botão **Filtros** abre um painel com ordenação, todos os status, gênero
-    e LC; os filtros ativos aparecem como etiquetas que se tiram com um toque;
+- **Estante**: grade de capas. A tela mostra só o essencial:
+  - a **lupa** ao lado de Livros/Pastas abre a busca (título, autor, gênero ou
+    ISBN, sem diferenciar acentos), que ocupa a linha toda e empurra o resto
+    para baixo; o ✕ fecha e limpa;
+  - atalhos para **Todos**, **Lendo**, **Quero ler**, **Lido** e **LC**;
+  - o botão **Filtros** abre um painel com ordenação, todos os status e
+    gênero; os filtros ativos aparecem como etiquetas que se tiram com um toque;
   - o botão **Adicionar** escaneia, busca por nome ou cadastra à mão;
   - o menu ⋮ tem **Buscar capas que faltam** e os submenus **Organizar
     pastas** (nova pasta, pastas por gênero) e **Backup** (exportar e importar
@@ -93,7 +97,7 @@ desconhecidas). Requer Android 8.0 ou superior.
   Instagram, Papel, Noite ou a capa desfocada; a frase é editável, e capa,
   autor e estrelas podem ser escondidos. No modo Status, a sua avaliação
   escrita aparece logo abaixo das estrelas. Ao mudar o status, o app oferece
-  compartilhar. Dá para enviar direto ou salvar em Imagens/Estante ISBN.
+  compartilhar. Dá para enviar direto ou salvar em Imagens/MyGrimoire.
 - **Estatísticas**: total, lidos no ano, páginas lidas, nota média, livros lidos
   por mês, autores e gêneros mais presentes.
 - **Exportar/Importar JSON**: backup da estante e troca com o scanner desktop.
@@ -330,7 +334,7 @@ APK de release (minificado com R8 e assinado):
 
 ```bash
 cd android && ./gradlew assembleRelease
-gh release create v1.0.0 app/build/outputs/apk/release/app-release.apk#estante-isbn-v1.0.0.apk
+gh release create v1.0.0 app/build/outputs/apk/release/app-release.apk#mygrimoire-v1.0.0.apk
 ```
 
 ## Créditos

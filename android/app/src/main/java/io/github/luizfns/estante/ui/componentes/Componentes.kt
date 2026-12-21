@@ -26,7 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.CheckCircle
@@ -95,7 +94,7 @@ fun Capa(url: String?, titulo: String, modifier: Modifier = Modifier, sombra: Dp
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.AutoMirrored.Filled.MenuBook, null,
+                io.github.luizfns.estante.ui.theme.Icones.Grimorio, null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.18f),
                 modifier = Modifier.padding(8.dp).fillMaxWidth(0.6f).aspectRatio(1f),
             )

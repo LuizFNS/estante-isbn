@@ -3,7 +3,6 @@ package io.github.luizfns.estante.ui
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Settings
@@ -49,7 +48,7 @@ import io.github.luizfns.estante.ui.estatisticas.EstatisticasScreen
 import io.github.luizfns.estante.ui.scanner.ScannerScreen
 
 private enum class Aba(val rota: String, val rotulo: String, val icone: ImageVector) {
-    BIBLIOTECA("biblioteca", "Estante", Icons.AutoMirrored.Filled.MenuBook),
+    BIBLIOTECA("biblioteca", "Estante", io.github.luizfns.estante.ui.theme.Icones.Grimorio),
     SCANNER("scanner", "Escanear", Icons.Filled.QrCodeScanner),
     ESTATISTICAS("estatisticas", "Estatísticas", Icons.Filled.BarChart),
     AJUSTES("ajustes", "Ajustes", Icons.Filled.Settings),

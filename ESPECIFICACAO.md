@@ -1,16 +1,22 @@
-# Especificação do projeto — Estante ISBN
+# Especificação do projeto — MyGrimoire
 
 Documento de referência para manter o código, os dados, o visual e os textos
 do projeto padronizados. Vale para o app Android e para o scanner desktop.
 Ao mudar uma regra descrita aqui, atualize este arquivo no mesmo commit.
 
-Versão de referência: **1.6.1** (versionCode 8, banco Room versão 4).
+Versão de referência: **1.7.0** (versionCode 9, banco Room versão 4).
+
+**Nome:** o app se chama **MyGrimoire** (antes "Estante ISBN"). O nome aparece no
+`app_name`, na assinatura da imagem de compartilhar, na pasta de imagens salvas,
+no User-Agent, no nome do APK e em Ajustes. O pacote `io.github.luizfns.estante`
+e o repositório `estante-isbn` **não mudam**: trocar o pacote impediria a
+atualização por cima das versões instaladas.
 
 ---
 
 ## 1. Visão geral
 
-Estante ISBN cataloga livros pelo código de barras (ISBN) e mantém uma
+MyGrimoire cataloga livros pelo código de barras (ISBN) e mantém uma
 biblioteca pessoal: status de leitura, avaliação, anotações, pastas,
 estatísticas, leitura coletiva e imagens para compartilhar.
 
@@ -190,14 +196,14 @@ Formato documentado no README ("Formato de exportação"). Regras:
 ### 4.6 Leitura coletiva (LC)
 
 - A etiqueta "LC" no livro guarda nome do grupo, data/hora e o lembrete.
-- O lembrete usa WorkManager com trabalho único `lc-<isbn>` (REPLACE), canal `leitura_coletiva` e ícone `ic_notificacao`. Ao tocar na notificação, o livro abre (extra `EXTRA_ABRIR_LIVRO`).
+- O lembrete usa WorkManager com trabalho único `lc-<isbn>` (REPLACE), canal `leitura_coletiva` e ícone `ic_grimorio`. Ao tocar na notificação, o livro abre (extra `EXTRA_ABRIR_LIVRO`).
 - Remover o livro ou tirar a LC cancela o lembrete. Importar reagenda.
 - No Android 13+, ligar o lembrete pede a permissão de notificação.
 
 ### 4.7 Atualizações
 
 `Atualizador` consulta a última release de `LuizFNS/estante-isbn`, compara com
-o versionName, baixa `estante-isbn-<versão>.apk` e abre o instalador. Por isso
+o versionName, baixa `mygrimoire-<versão>.apk` e abre o instalador. Por isso
 **todo release precisa ter um único APK anexado e a mesma assinatura** (seção 11).
 
 ---
@@ -308,8 +314,9 @@ Toda tela segue esta ordem de importância:
 5. **Ações destrutivas:** por último, depois de um `HorizontalDivider`, e sempre com confirmação.
 
 Filtros:
-- **Atalhos visíveis:** só os filtros mais usados, como FilterChips (Todos / Lendo / Quero ler / Lido).
+- **Atalhos visíveis:** só os filtros mais usados, como FilterChips (Todos / Lendo / Quero ler / Lido / LC; o LC só aparece se algum livro tiver a etiqueta).
 - **Painel "Filtros"** (`ModalBottomSheet`): todo o resto, inclusive a ordenação.
+- **Busca recolhida:** uma lupa (`FilledTonalIconButton`) no fim da linha Livros/Pastas. Ao tocar, o campo surge com animação, ocupa a linha inteira, recebe o foco e empurra o restante para baixo. O ✕ (ou o voltar) fecha e limpa a busca.
 - **Filtros ativos que não estão nos atalhos:** aparecem como `InputChip` com ✕, para tirar com um toque.
 
 Seleção múltipla:
@@ -336,12 +343,20 @@ usado em mais de uma tela vai para `Componentes.kt`.
 
 ### 7.6 Ícones
 
+**Ícone do app** (`res/drawable/ic_launcher_foreground.xml`, ícone adaptativo):
+- grimório de couro vinho (`#7B2D4F`, lombada `#56193A`) com páginas creme (`#F3E6C8`);
+- moldura, cantoneiras e estrela de 4 pontas douradas (`#F2C14E`);
+- três brilhos (`#FFE08A`) sobre o fundo noturno `#241A3D` (`icone_fundo`).
+
+A versão monocromática (`ic_grimorio.xml`, um livro com estrela vazada) serve
+para a notificação e existe também em Compose como `Icones.Grimorio`.
+
 Material Icons (`Icons.Filled.*`, `Icons.AutoMirrored.Filled.*` para os
 direcionais). Significados fixos:
 
 | Ícone | Uso |
 |---|---|
-| `MenuBook` | Estante |
+| `Icones.Grimorio` (próprio, `ui/theme/Icones.kt`) | Estante, capa ausente, estante vazia |
 | `QrCodeScanner` | Escanear |
 | `Search` | Buscar |
 | `Add` | Adicionar |
@@ -378,10 +393,10 @@ Desenhada com `android.graphics` (`GeradorImagem.gerar`). Não depende de uma te
   5. estrelas em âmbar `#F2A900`;
   6. **avaliação escrita entre aspas, em itálico serifado, logo abaixo das estrelas**.
 - **Modo Anotação, de cima para baixo:** capa menor, aspas grandes, trecho em itálico serifado, "— título" e autor.
-- **Assinatura:** "📚 ESTANTE ISBN" centralizada no rodapé.
+- **Assinatura:** "✦ MYGRIMOIRE ✦" centralizada no rodapé.
 - **Arquivos:**
   - compartilhar: PNG em `cache/compartilhar/` via FileProvider;
-  - salvar: em `Imagens/Estante ISBN` (MediaStore).
+  - salvar: em `Imagens/MyGrimoire` (MediaStore).
 - O último fundo escolhido fica salvo em `estilo_compartilhar`.
 
 ---
@@ -418,7 +433,7 @@ Uma preferência nova ganha uma constante no `companion` de `Preferencias`, um
   - explicam o *porquê*, não o *quê*;
   - em KDoc, evite a sequência `/*` (por exemplo, "image/*"): o Kotlin a trata como abertura de comentário aninhado e a compilação quebra.
 - **Rede:**
-  - toda conexão passa por `Http.abrir`, com timeouts de 8 s e User-Agent `EstanteISBN (Android)`;
+  - toda conexão passa por `Http.abrir`, com timeouts de 8 s e User-Agent `MyGrimoire (Android)`;
   - nada de bibliotecas HTTP extras.
 - **Proibido:**
   - raspar páginas que bloqueiam automação;

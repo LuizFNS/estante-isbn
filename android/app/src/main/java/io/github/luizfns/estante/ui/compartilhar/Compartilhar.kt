@@ -167,14 +167,14 @@ class CompartilharViewModel(
         FileProvider.getUriForFile(context, "${context.packageName}.arquivos", f)
     }
 
-    /** Salva em Imagens/Estante ISBN (Android 10+, sem pedir permissão). */
+    /** Salva em Imagens/MyGrimoire (Android 10+, sem pedir permissão). */
     suspend fun salvarNaGaleria(context: Context): Boolean = withContext(Dispatchers.IO) {
         val bmp = _imagem.value ?: return@withContext false
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return@withContext false
         val valores = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, "estante-${System.currentTimeMillis()}.png")
             put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Estante ISBN")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/MyGrimoire")
         }
         val resolver = context.contentResolver
         val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, valores) ?: return@withContext false
@@ -222,7 +222,7 @@ fun CompartilharScreen(vm: CompartilharViewModel, voltar: () -> Unit) {
                         onClick = {
                             escopo.launch {
                                 snackbar.showSnackbar(
-                                    if (vm.salvarNaGaleria(ctx)) "Imagem salva em Imagens/Estante ISBN" else "Não foi possível salvar"
+                                    if (vm.salvarNaGaleria(ctx)) "Imagem salva em Imagens/MyGrimoire" else "Não foi possível salvar"
                                 )
                             }
                         },

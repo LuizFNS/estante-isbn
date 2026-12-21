@@ -57,7 +57,7 @@ class Atualizador(private val context: Context) {
     suspend fun baixar(release: Release, progresso: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val pasta = File(context.cacheDir, "atualizacoes").apply { mkdirs() }
         pasta.listFiles()?.forEach { it.delete() }
-        val destino = File(pasta, "estante-isbn-${release.versao}.apk")
+        val destino = File(pasta, "mygrimoire-${release.versao}.apk")
         val con = abrir(release.urlApk)
         try {
             if (con.responseCode !in 200..299) throw IOException("Download falhou (${con.responseCode})")
@@ -98,7 +98,7 @@ class Atualizador(private val context: Context) {
         connectTimeout = 10_000
         readTimeout = 30_000
         instanceFollowRedirects = true
-        setRequestProperty("User-Agent", "EstanteISBN/${BuildConfig.VERSION_NAME} (Android)")
+        setRequestProperty("User-Agent", "MyGrimoire/${BuildConfig.VERSION_NAME} (Android)")
     }
 
     companion object {

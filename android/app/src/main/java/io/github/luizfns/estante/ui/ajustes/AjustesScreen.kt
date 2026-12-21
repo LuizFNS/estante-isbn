@@ -244,7 +244,7 @@ fun AjustesScreen(vm: AjustesViewModel) {
                         }) { Text("Instalar") }
                         if (!atualizador.podeInstalar()) {
                             Text(
-                                "O Android vai pedir para permitir a instalação de apps pela Estante ISBN.",
+                                "O Android vai pedir para permitir a instalação de apps pelo MyGrimoire.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -308,7 +308,7 @@ fun AjustesScreen(vm: AjustesViewModel) {
 
             // ---------- Sobre ----------
             Secao("Sobre") {
-                Text("Estante ISBN é software livre.", style = MaterialTheme.typography.bodyMedium)
+                Text("MyGrimoire é software livre.", style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { links.openUri(atualizador.paginaDoProjeto) }) {
                     Text("Código-fonte no GitHub")
                     Spacer(Modifier.width(4.dp))

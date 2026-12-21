@@ -86,8 +86,8 @@ class AvisoLcWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         )
         val texto = livro.lcNome?.let { "$it · ${livro.titulo}" } ?: livro.titulo
         val notificacao = NotificationCompat.Builder(applicationContext, Lembretes.CANAL)
-            .setSmallIcon(R.drawable.ic_notificacao)
-            .setContentTitle("Hoje tem leitura coletiva 📚")
+            .setSmallIcon(R.drawable.ic_grimorio)
+            .setContentTitle("Hoje tem leitura coletiva ✨")
             .setContentText(texto)
             .setStyle(NotificationCompat.BigTextStyle().bigText(texto))
             .setContentIntent(abrir)

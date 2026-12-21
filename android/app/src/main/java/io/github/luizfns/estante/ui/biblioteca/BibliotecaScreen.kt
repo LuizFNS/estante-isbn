@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -93,6 +92,17 @@ import io.github.luizfns.estante.ui.componentes.DialogoNomePasta
 import io.github.luizfns.estante.ui.componentes.DialogoPastas
 import io.github.luizfns.estante.ui.componentes.quantidade
 import java.time.LocalDate
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.verticalScroll
@@ -133,6 +143,9 @@ fun BibliotecaScreen(
     var submenu by remember { mutableStateOf(Submenu.PRINCIPAL) }
     var menuAdicionar by remember { mutableStateOf(false) }
     var filtrosAbertos by rememberSaveable { mutableStateOf(false) }
+    var buscaAberta by rememberSaveable { mutableStateOf(false) }
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(buscaAberta) { if (buscaAberta) runCatching { foco.requestFocus() } }
     val progressoCapas by vm.progressoCapas.collectAsStateWithLifecycle()
     var novaPasta by rememberSaveable { mutableStateOf(false) }
     var escolherPastas by rememberSaveable { mutableStateOf(false) }
@@ -167,6 +180,7 @@ fun BibliotecaScreen(
             vm.mensagemExibida()
         }
     }
+    BackHandler(enabled = buscaAberta && !selecionando && !selecionandoPastas) { vm.buscar(""); buscaAberta = false }
     BackHandler(enabled = selecionando) { vm.limparSelecao() }
     BackHandler(enabled = selecionandoPastas) { vm.limparSelecaoPastas() }
 
@@ -283,20 +297,39 @@ fun BibliotecaScreen(
                         }
                     },
                     abaixo = {
-                        CampoBusca(filtros.termo, vm::buscar)
-                        SingleChoiceSegmentedButtonRow(
-                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)
+                        // A lupa ocupa a linha inteira quando aberta e empurra Livros/Pastas para baixo.
+                        AnimatedVisibility(
+                            visible = buscaAberta,
+                            enter = expandHorizontally(expandFrom = Alignment.End) + expandVertically() + fadeIn(),
+                            exit = shrinkHorizontally(shrinkTowards = Alignment.End) + shrinkVertically() + fadeOut(),
                         ) {
-                            Visao.entries.forEachIndexed { i, v ->
-                                SegmentedButton(
-                                    selected = visao == v,
-                                    onClick = { vm.mudarVisao(v) },
-                                    shape = SegmentedButtonDefaults.itemShape(i, Visao.entries.size),
-                                    colors = SegmentedButtonDefaults.colors(
-                                        activeContainerColor = MaterialTheme.colorScheme.surface,
-                                        inactiveContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                            CampoBusca(filtros.termo, vm::buscar, foco) { vm.buscar(""); buscaAberta = false }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
+                                Visao.entries.forEachIndexed { i, v ->
+                                    SegmentedButton(
+                                        selected = visao == v,
+                                        onClick = { vm.mudarVisao(v) },
+                                        shape = SegmentedButtonDefaults.itemShape(i, Visao.entries.size),
+                                        colors = SegmentedButtonDefaults.colors(
+                                            activeContainerColor = MaterialTheme.colorScheme.surface,
+                                            inactiveContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                                        ),
+                                    ) { Text(v.rotulo) }
+                                }
+                            }
+                            if (!buscaAberta) {
+                                Spacer(Modifier.width(8.dp))
+                                FilledTonalIconButton(
+                                    onClick = { buscaAberta = true },
+                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
                                     ),
-                                ) { Text(v.rotulo) }
+                                ) { Icon(Icons.Filled.Search, "Buscar") }
                             }
                         }
                     },
@@ -413,16 +446,14 @@ fun BibliotecaScreen(
 }
 
 @Composable
-private fun CampoBusca(termo: String, aoMudar: (String) -> Unit) {
+private fun CampoBusca(termo: String, aoMudar: (String) -> Unit, foco: FocusRequester, aoFechar: () -> Unit) {
     OutlinedTextField(
         value = termo,
         onValueChange = aoMudar,
         placeholder = { Text("Título, autor, gênero ou ISBN") },
         leadingIcon = { Icon(Icons.Filled.Search, null) },
         trailingIcon = {
-            if (termo.isNotEmpty()) {
-                IconButton(onClick = { aoMudar("") }) { Icon(Icons.Filled.Close, "Limpar busca") }
-            }
+            IconButton(onClick = aoFechar) { Icon(Icons.Filled.Close, "Fechar busca") }
         },
         singleLine = true,
         shape = RoundedCornerShape(50),
@@ -432,7 +463,7 @@ private fun CampoBusca(termo: String, aoMudar: (String) -> Unit) {
             unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
             unfocusedBorderColor = MaterialTheme.colorScheme.surface.copy(alpha = 0f),
         ),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(foco),
     )
 }
 
@@ -448,7 +479,6 @@ private fun Livros(
     val extras = listOfNotNull(
         filtros.status?.takeIf { it !in RAPIDOS }?.let { it.rotulo to { vm.filtrarStatus(null) } },
         filtros.genero?.let { it to { vm.filtrarGenero(null) } },
-        if (filtros.apenasLc) "Leitura coletiva" to vm::alternarLc else null,
     )
     LazyRow(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
@@ -485,6 +515,19 @@ private fun Livros(
                 onClick = { vm.filtrarStatus(if (filtros.status == st) null else st) },
                 label = { Text("${st.rotulo} (${ui.contagem[st] ?: 0})") },
             )
+        }
+        if (ui.totalLc > 0 || filtros.apenasLc) {
+            item {
+                FilterChip(
+                    selected = filtros.apenasLc,
+                    onClick = vm::alternarLc,
+                    label = { Text("LC (${ui.totalLc})") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    ),
+                )
+            }
         }
     }
 
@@ -637,7 +680,7 @@ private fun EstanteVazia(abrirScanner: () -> Unit) {
             Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.primaryContainer) {
                 Box(Modifier.size(112.dp).padding(28.dp)) {
                     Icon(
-                        Icons.AutoMirrored.Filled.MenuBook, null,
+                        io.github.luizfns.estante.ui.theme.Icones.Grimorio, null,
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.fillMaxSize().aspectRatio(1f),
                     )
@@ -706,14 +749,6 @@ private fun PainelFiltros(ui: BibliotecaUi, filtros: Filtros, vm: BibliotecaView
                         label = { Text("${st.rotulo} (${ui.contagem[st] ?: 0})") },
                     )
                 }
-            }
-            if (ui.totalLc > 0) {
-                SecaoFiltro("Leitura coletiva")
-                FilterChip(
-                    selected = filtros.apenasLc,
-                    onClick = vm::alternarLc,
-                    label = { Text("Só livros com LC (${ui.totalLc})") },
-                )
             }
             if (ui.generos.isNotEmpty()) {
                 SecaoFiltro("Gênero")

@@ -12,7 +12,7 @@ internal object Http {
     fun abrir(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
         connectTimeout = 8000
         readTimeout = 8000
-        setRequestProperty("User-Agent", "EstanteISBN (Android)")
+        setRequestProperty("User-Agent", "MyGrimoire (Android)")
     }
 
     /** null em 404 (não encontrado); exceção em falha de rede ou erro HTTP (ex.: cota esgotada). */
