@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -43,9 +44,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luizfns.estante.data.Fonte
+import io.github.luizfns.estante.data.FonteCapa
 import java.io.File
 import java.util.Locale
 
@@ -55,6 +58,8 @@ fun AjustesScreen(vm: AjustesViewModel) {
     val estado by vm.estado.collectAsStateWithLifecycle()
     val fontes by vm.fontes.collectAsStateWithLifecycle()
     val verificarAoAbrir by vm.verificarAoAbrir.collectAsStateWithLifecycle()
+    val fontesCapa by vm.fontesCapa.collectAsStateWithLifecycle()
+    val chaveGoogle by vm.chaveGoogle.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val links = LocalUriHandler.current
     val atualizador = vm.atualizador
@@ -178,12 +183,31 @@ fun AjustesScreen(vm: AjustesViewModel) {
                 Fonte.entries.forEach { f ->
                     LinhaSwitch(f.nome, f.descricao, f in fontes) { vm.ativarFonte(f, it) }
                 }
-                if (fontes.none { it != Fonte.CAPA_OPEN_LIBRARY }) {
+                if (fontes.isEmpty()) {
                     Text(
-                        "Ative ao menos uma fonte de dados (a de capas sozinha não traz título).",
+                        "Ative ao menos uma fonte de dados.",
                         color = MaterialTheme.colorScheme.error,
                         style = MaterialTheme.typography.bodySmall,
                     )
+                }
+            }
+
+            // ---------- Capa ----------
+            Secao("Busca de capa") {
+                Text(
+                    "Quando as fontes de dados não trazem capa, ela é procurada à parte, " +
+                        "nesta ordem, até encontrar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                FonteCapa.entries.forEach { f ->
+                    LinhaSwitch(f.nome, f.descricao, f in fontesCapa) { vm.ativarFonteCapa(f, it) }
+                }
+                Spacer(Modifier.height(8.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(8.dp))
+                ChaveGoogle(chaveGoogle, vm::definirChaveGoogle) {
+                    links.openUri("https://developers.google.com/books/docs/v1/using#APIKey")
                 }
             }
 
@@ -247,3 +271,30 @@ private fun Notas(texto: String) {
 }
 
 private fun megas(bytes: Long) = if (bytes <= 0) "?" else String.format(Locale("pt", "BR"), "%.1f MB", bytes / 1_048_576.0)
+
+@Composable
+private fun ChaveGoogle(salva: String, salvar: (String) -> Unit, comoObter: () -> Unit) {
+    var texto by remember(salva) { mutableStateOf(salva) }
+    Text("Chave da API do Google Books (opcional)", style = MaterialTheme.typography.bodyLarge)
+    Text(
+        "Sem chave, o Google Books tem um limite diário compartilhado e às vezes recusa consultas. " +
+            "Uma chave gratuita resolve; ela fica só neste aparelho.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(
+        value = texto,
+        onValueChange = { texto = it },
+        label = { Text("Chave") },
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        TextButton(onClick = comoObter) { Text("Como obter") }
+        if (texto.trim() != salva) {
+            TextButton(onClick = { salvar(texto) }) { Text("Salvar") }
+        }
+    }
+}

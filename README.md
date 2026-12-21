@@ -48,12 +48,15 @@ desconhecidas). Requer Android 8.0 ou superior.
   por mês, autores e gêneros mais presentes.
 - **Exportar/Importar JSON**: backup da estante e troca com o scanner desktop.
   A importação também aceita o antigo `barcodes.json`.
+- **Capa**: se as fontes de dados não trazem capa, ela é procurada à parte,
+  inclusive pelo título no Google Books (veja [Busca de capa](#busca-de-capa)).
 - **Ajustes**:
   - **Atualizações**: procura a última release deste repositório, mostra as
     novidades, baixa o APK e abre o instalador do Android. Pode procurar
     sozinho ao abrir o app; quando há versão nova, a aba Ajustes ganha um aviso.
     Na primeira vez o Android pede para permitir que o app instale atualizações.
-  - **Fontes de consulta**: liga e desliga cada base de dados.
+  - **Fontes de consulta** e **Busca de capa**: liga e desliga cada base e
+    guarda a chave opcional do Google Books.
 - Tema claro/escuro, com as cores do sistema no Android 12+.
 
 ### Fontes de consulta
@@ -66,11 +69,31 @@ Nenhuma exige chave de API. App e desktop usam as mesmas:
 | Open Library Busca | dados da obra: gêneros, capa, ano da primeira edição |
 | [Google Books](https://developers.google.com/books) | sinopse, páginas, categorias |
 | [BrasilAPI](https://brasilapi.com.br/docs#tag/ISBN) | CBL e Mercado Editorial: título, editora, páginas e sinopse de edições brasileiras |
-| Capas Open Library | capa pelo ISBN, quando as outras não têm |
 
 A ordem de prioridade é a da tabela; em ISBNs brasileiros (978-85 e 978-65) a
 BrasilAPI passa para o topo. Os gêneros de todas as fontes são somados (até 5,
 sem repetição).
+
+### Busca de capa
+
+A capa é uma etapa separada: se nenhuma fonte de dados trouxer capa, ela é
+procurada nesta ordem, parando na primeira que encontrar:
+
+1. **Open Library por ISBN**: capa cadastrada para o ISBN exato.
+2. **Busca no Google Books**: pesquisa `título autor` (título sem subtítulo e
+   primeiro autor) e usa o primeiro resultado que tiver capa.
+3. **Open Library por título**: primeira obra com capa para o título e autor.
+
+Cada etapa pode ser desligada em Ajustes. A busca de imagens do Google em si
+não é usada: a página bloqueia acesso automatizado e a API oficial (Custom
+Search) foi fechada para novos usuários e será desligada em 1º de janeiro de
+2027.
+
+**Chave do Google Books (opcional).** Sem chave, o Google Books tem uma cota
+diária compartilhada entre todos os usuários anônimos e às vezes recusa
+consultas. Uma [chave gratuita](https://developers.google.com/books/docs/v1/using#APIKey)
+resolve: no app, em Ajustes → Busca de capa; no desktop, na variável de
+ambiente `GOOGLE_BOOKS_API_KEY`.
 
 ### Tecnologias
 

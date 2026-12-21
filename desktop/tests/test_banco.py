@@ -11,7 +11,7 @@ from banco import Biblioteca  # noqa: E402
 from isbn import isbn13_valido, normalizar  # noqa: E402
 
 try:
-    from api_livros import mesclar, ordem_das_fontes
+    from api_livros import mesclar, ordem_das_fontes, termo_busca_capa
 except ImportError:  # requests não instalado
     mesclar = None
 
@@ -43,6 +43,13 @@ class TestMescla(unittest.TestCase):
     def test_brasilapi_primeiro_para_isbn_brasileiro(self):
         self.assertEqual(ordem_das_fontes("9788535914849")[0], "brasilapi")
         self.assertEqual(ordem_das_fontes("9780306406157")[0], "openlibrary")
+
+
+    def test_termo_busca_capa(self):
+        self.assertEqual(termo_busca_capa("Box Harry Potter: Edição Ilustrada", "J.K. Rowling"),
+                         "Box Harry Potter J.K. Rowling")
+        self.assertEqual(termo_busca_capa("1984", "George Orwell, Outro"), "1984 George Orwell")
+        self.assertEqual(termo_busca_capa("1984", "Autor desconhecido"), "1984")
 
 
 class TestBiblioteca(unittest.TestCase):

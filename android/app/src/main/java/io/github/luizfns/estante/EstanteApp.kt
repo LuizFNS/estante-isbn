@@ -2,6 +2,7 @@ package io.github.luizfns.estante
 
 import android.app.Application
 import io.github.luizfns.estante.data.Atualizador
+import io.github.luizfns.estante.data.BuscaCapa
 import io.github.luizfns.estante.data.EstanteDatabase
 import io.github.luizfns.estante.data.LivroApi
 import io.github.luizfns.estante.data.LivroRepository
@@ -13,7 +14,14 @@ class EstanteApp : Application() {
     val repositorio: LivroRepository by lazy {
         LivroRepository(
             EstanteDatabase.criar(this).livroDao(),
-            LivroApi { preferencias.fontes.value },
+            LivroApi(
+                fontesAtivas = { preferencias.fontes.value },
+                chaveGoogle = { preferencias.chaveGoogle.value },
+                buscaCapa = BuscaCapa(
+                    ativas = { preferencias.fontesCapa.value },
+                    chaveGoogle = { preferencias.chaveGoogle.value },
+                ),
+            ),
         )
     }
 }

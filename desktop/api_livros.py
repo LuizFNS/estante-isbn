@@ -1,16 +1,23 @@
 """Busca de metadados de livros em várias bases públicas (nenhuma exige chave).
 
-Fontes:
-    brasilapi      BrasilAPI: CBL e Mercado Editorial, ótima para edições brasileiras
+Fontes de dados (consultadas em paralelo e mescladas campo a campo):
     openlibrary    Open Library, dados da edição
     olbusca        Open Library Busca, dados da obra (gêneros, capa, ano)
     googlebooks    Google Books
-    capaol         Capa da Open Library pelo ISBN (só a capa)
+    brasilapi      BrasilAPI: CBL e Mercado Editorial, ótima para edições brasileiras
+Para ISBNs brasileiros (978-85 e 978-65) a BrasilAPI tem prioridade.
 
-Todas são consultadas em paralelo e o resultado é mesclado: cada campo vem da
-primeira fonte (na ordem de prioridade) que o tiver. Para ISBNs brasileiros
-(978-85 e 978-65) a BrasilAPI tem prioridade.
+Busca de capa (etapa separada, só quando as fontes de dados não trazem capa;
+para na primeira que encontrar):
+    capa_ol_isbn       capa da Open Library pelo ISBN
+    capa_google_titulo busca no Google Books por "título autor", primeiro resultado com capa
+    capa_ol_titulo     busca na Open Library por título e autor
+
+A chave opcional do Google Books (variável GOOGLE_BOOKS_API_KEY) evita o limite
+diário compartilhado do acesso anônimo.
 """
+
+import os
 
 from concurrent.futures import ThreadPoolExecutor
 
@@ -18,13 +25,14 @@ import requests
 
 TIMEOUT = 8
 # ordem de prioridade padrão; a BrasilAPI sobe para o topo em ISBNs brasileiros
-FONTES = ("openlibrary", "olbusca", "googlebooks", "brasilapi", "capaol")
+FONTES = ("openlibrary", "olbusca", "googlebooks", "brasilapi")
+FONTES_CAPA = ("capa_ol_isbn", "capa_google_titulo", "capa_ol_titulo")
 CAMPOS = ("titulo", "autor", "editora", "ano", "paginas", "capa_url", "sinopse")
 HEADERS = {"User-Agent": "EstanteISBN/1.1"}
 
 
-def _get(url):
-    resp = requests.get(url, timeout=TIMEOUT, headers=HEADERS)
+def _get(url, params=None):
+    resp = requests.get(url, params=params, timeout=TIMEOUT, headers=HEADERS)
     if resp.status_code == 404:
         return None
     resp.raise_for_status()
@@ -107,13 +115,22 @@ def _olbusca(isbn):
     }
 
 
+def _params_google(**extra):
+    chave = os.environ.get("GOOGLE_BOOKS_API_KEY")
+    return {**extra, **({"key": chave} if chave else {})}
+
+
+def _capa_google(volume_info):
+    capa = (volume_info.get("imageLinks") or {}).get("thumbnail")
+    return capa.replace("http://", "https://") if capa else None
+
+
 def _googlebooks(isbn):
-    d = _get(f"https://www.googleapis.com/books/v1/volumes?q=isbn:{isbn}")
+    d = _get("https://www.googleapis.com/books/v1/volumes", _params_google(q=f"isbn:{isbn}"))
     itens = (d or {}).get("items") or []
     if not itens:
         return None
     v = itens[0].get("volumeInfo", {})
-    capa = (v.get("imageLinks") or {}).get("thumbnail")
     return {
         "titulo": v.get("title"),
         "autor": ", ".join(v.get("authors", [])[:3]) or None,
@@ -121,17 +138,9 @@ def _googlebooks(isbn):
         "ano": _ano(v.get("publishedDate")),
         "paginas": v.get("pageCount"),
         "generos": v.get("categories") or [],
-        "capa_url": capa.replace("http://", "https://") if capa else None,
+        "capa_url": _capa_google(v),
         "sinopse": _limpo(v.get("description")),
     }
-
-
-def _capaol(isbn):
-    url = f"https://covers.openlibrary.org/b/isbn/{isbn}-M.jpg?default=false"
-    resp = requests.head(url, timeout=TIMEOUT, headers=HEADERS, allow_redirects=False)
-    if resp.status_code in (200, 302):
-        return {"capa_url": url.replace("?default=false", "")}
-    return None
 
 
 _FUNCOES = {
@@ -139,8 +148,73 @@ _FUNCOES = {
     "openlibrary": _openlibrary,
     "olbusca": _olbusca,
     "googlebooks": _googlebooks,
-    "capaol": _capaol,
 }
+
+
+# ---------- busca de capa ----------
+
+def _capa_ol_isbn(isbn, titulo, autor):
+    url = f"https://covers.openlibrary.org/b/isbn/{isbn}-M.jpg"
+    resp = requests.head(url + "?default=false", timeout=TIMEOUT, headers=HEADERS, allow_redirects=False)
+    return url if resp.status_code in (200, 302) else None
+
+
+def termo_busca_capa(titulo, autor):
+    """Texto usado na busca por título: o título sem subtítulo, mais o primeiro autor."""
+    principal = (titulo or "").split(":")[0].strip()
+    autor = (autor or "").split(",")[0].strip()
+    if autor == "Autor desconhecido":
+        autor = ""
+    return f"{principal} {autor}".strip()
+
+
+def _capa_google_titulo(isbn, titulo, autor):
+    termo = termo_busca_capa(titulo, autor)
+    if not termo:
+        return None
+    d = _get("https://www.googleapis.com/books/v1/volumes",
+             _params_google(q=termo, maxResults=10, printType="books"))
+    for item in (d or {}).get("items") or []:
+        capa = _capa_google(item.get("volumeInfo", {}))
+        if capa:
+            return capa
+    return None
+
+
+def _capa_ol_titulo(isbn, titulo, autor):
+    principal = (titulo or "").split(":")[0].strip()
+    if not principal:
+        return None
+    params = {"title": principal, "fields": "cover_i", "limit": 10}
+    autor = (autor or "").split(",")[0].strip()
+    if autor and autor != "Autor desconhecido":
+        params["author"] = autor
+    d = _get("https://openlibrary.org/search.json", params)
+    for doc in (d or {}).get("docs") or []:
+        if doc.get("cover_i"):
+            return f"https://covers.openlibrary.org/b/id/{doc['cover_i']}-M.jpg"
+    return None
+
+
+_FUNCOES_CAPA = {
+    "capa_ol_isbn": _capa_ol_isbn,
+    "capa_google_titulo": _capa_google_titulo,
+    "capa_ol_titulo": _capa_ol_titulo,
+}
+
+
+def buscar_capa(isbn, titulo, autor, fontes=FONTES_CAPA):
+    """Procura uma capa nas fontes de capa, em ordem; devolve a URL ou None."""
+    for nome in FONTES_CAPA:
+        if nome not in fontes:
+            continue
+        try:
+            url = _FUNCOES_CAPA[nome](isbn, titulo, autor)
+        except (requests.RequestException, ValueError, KeyError, TypeError):
+            url = None
+        if url:
+            return url
+    return None
 
 
 def ordem_das_fontes(isbn, fontes=FONTES):
@@ -167,8 +241,11 @@ def mesclar(resultados):
     return livro
 
 
-def buscar_livro(isbn, fontes=FONTES):
-    """Consulta as fontes em paralelo e devolve o livro mesclado, ou None."""
+def buscar_livro(isbn, fontes=FONTES, fontes_capa=FONTES_CAPA):
+    """Consulta as fontes em paralelo e devolve o livro mesclado, ou None.
+
+    Se nenhuma fonte de dados trouxer capa, roda a busca de capa separada.
+    """
     ordem = ordem_das_fontes(isbn, fontes)
 
     def consultar(nome):
@@ -185,6 +262,8 @@ def buscar_livro(isbn, fontes=FONTES):
         return None
     livro["isbn"] = isbn
     livro["autor"] = livro["autor"] or "Autor desconhecido"
+    if not livro["capa_url"]:
+        livro["capa_url"] = buscar_capa(isbn, livro["titulo"], livro["autor"], fontes_capa)
     return livro
 
 

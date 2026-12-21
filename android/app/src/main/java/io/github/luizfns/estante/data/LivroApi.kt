@@ -5,11 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 /** Bases públicas consultadas (nenhuma exige chave de API). */
 enum class Fonte(val nome: String, val descricao: String) {
@@ -17,7 +13,6 @@ enum class Fonte(val nome: String, val descricao: String) {
     OPEN_LIBRARY_BUSCA("Open Library Busca", "Gêneros, capa e ano da obra"),
     GOOGLE_BOOKS("Google Books", "Sinopse, páginas e categorias"),
     BRASIL_API("BrasilAPI", "CBL e Mercado Editorial: melhor para edições brasileiras"),
-    CAPA_OPEN_LIBRARY("Capas Open Library", "Só a capa, pelo ISBN"),
 }
 
 /** Resultado parcial de uma fonte; os campos nulos são completados por outras. */
@@ -35,9 +30,14 @@ data class DadosLivro(
 /**
  * Consulta as fontes ativas em paralelo e mescla os resultados: cada campo vem
  * da primeira fonte (na ordem de prioridade) que o tiver. Em ISBNs brasileiros
- * (978-85, 978-65) a BrasilAPI tem prioridade.
+ * (978-85, 978-65) a BrasilAPI tem prioridade. Se nenhuma trouxer capa, roda
+ * a [BuscaCapa] separada.
  */
-class LivroApi(private val fontesAtivas: () -> Set<Fonte>) {
+class LivroApi(
+    private val fontesAtivas: () -> Set<Fonte>,
+    private val chaveGoogle: () -> String?,
+    private val buscaCapa: BuscaCapa,
+) {
 
     /** Devolve null se o ISBN não existir nas bases; lança IOException se nenhuma responder. */
     suspend fun buscar(isbn: String): Livro? = withContext(Dispatchers.IO) {
@@ -60,17 +60,19 @@ class LivroApi(private val fontesAtivas: () -> Set<Fonte>) {
             ano = d.ano,
             paginas = d.paginas,
             generos = d.generos,
-            capaUrl = d.capaUrl,
+            capaUrl = d.capaUrl ?: buscaCapa.buscar(isbn, titulo, d.autor ?: ""),
             sinopse = d.sinopse,
         )
     }
+
+    /** Só a etapa de capa, para livros já cadastrados. */
+    suspend fun buscarCapa(livro: Livro): String? = buscaCapa.buscar(livro.isbn, livro.titulo, livro.autor)
 
     private fun consultar(fonte: Fonte, isbn: String): DadosLivro? = when (fonte) {
         Fonte.OPEN_LIBRARY -> openLibrary(isbn)
         Fonte.OPEN_LIBRARY_BUSCA -> openLibraryBusca(isbn)
         Fonte.GOOGLE_BOOKS -> googleBooks(isbn)
         Fonte.BRASIL_API -> brasilApi(isbn)
-        Fonte.CAPA_OPEN_LIBRARY -> capaOpenLibrary(isbn)
     }
 
     // ---------- fontes ----------
@@ -123,7 +125,7 @@ class LivroApi(private val fontesAtivas: () -> Set<Fonte>) {
     }
 
     private fun googleBooks(isbn: String): DadosLivro? {
-        val raiz = getJson("https://www.googleapis.com/books/v1/volumes?q=isbn:$isbn")
+        val raiz = getJson("https://www.googleapis.com/books/v1/volumes?q=isbn:$isbn" + parametroChaveGoogle(chaveGoogle()))
         val v = raiz?.optJSONArray("items")?.optJSONObject(0)?.optJSONObject("volumeInfo") ?: return null
         return DadosLivro(
             titulo = v.texto("title"),
@@ -132,52 +134,12 @@ class LivroApi(private val fontesAtivas: () -> Set<Fonte>) {
             ano = extrairAno(v.optString("publishedDate")),
             paginas = v.optInt("pageCount").takeIf { it > 0 },
             generos = v.optJSONArray("categories")?.strings().orEmpty(),
-            capaUrl = v.optJSONObject("imageLinks")?.texto("thumbnail")?.replace("http://", "https://"),
+            capaUrl = v.capaGoogle(),
             sinopse = v.texto("description"),
         )
     }
 
-    private fun capaOpenLibrary(isbn: String): DadosLivro? {
-        val url = "https://covers.openlibrary.org/b/isbn/$isbn-M.jpg"
-        val con = abrir("$url?default=false").apply {
-            requestMethod = "HEAD"
-            instanceFollowRedirects = false
-        }
-        try {
-            return if (con.responseCode in listOf(200, 302)) DadosLivro(capaUrl = url) else null
-        } finally {
-            con.disconnect()
-        }
-    }
-
-    // ---------- utilitários ----------
-
-    private fun abrir(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 8000
-        readTimeout = 8000
-        setRequestProperty("User-Agent", "EstanteISBN (Android)")
-    }
-
-    /** null em 404 (livro não encontrado); exceção em falha de rede. */
-    private fun getJson(url: String): JSONObject? {
-        val con = abrir(url)
-        try {
-            if (con.responseCode == 404) return null
-            if (con.responseCode !in 200..299) throw IOException("HTTP ${con.responseCode} em $url")
-            return JSONObject(con.inputStream.bufferedReader().use { it.readText() })
-        } finally {
-            con.disconnect()
-        }
-    }
-
-    private fun JSONObject.texto(k: String): String? =
-        if (isNull(k)) null else optString(k).trim().takeIf(String::isNotBlank)
-
-    private fun JSONArray.strings(): List<String> =
-        (0 until length()).mapNotNull { optString(it).trim().takeIf(String::isNotBlank) }
-
-    private fun JSONArray.nomes(): List<String> =
-        (0 until length()).mapNotNull { optJSONObject(it)?.texto("name") }
+    private fun getJson(url: String) = Http.getJson(url)
 
     private fun extrairAno(texto: String?): Int? =
         texto?.let { Regex("""\b(1[5-9]\d\d|20\d\d)\b""").find(it)?.value?.toInt() }

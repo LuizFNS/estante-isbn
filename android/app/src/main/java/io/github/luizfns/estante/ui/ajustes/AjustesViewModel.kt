@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.luizfns.estante.data.Atualizador
 import io.github.luizfns.estante.data.Fonte
+import io.github.luizfns.estante.data.FonteCapa
 import io.github.luizfns.estante.data.Preferencias
 import io.github.luizfns.estante.data.Release
 import kotlinx.coroutines.Job
@@ -31,6 +32,12 @@ class AjustesViewModel(
 
     val fontes: StateFlow<Set<Fonte>> = preferencias.fontes
     val verificarAoAbrir: StateFlow<Boolean> = preferencias.verificarAoAbrir
+    val fontesCapa: StateFlow<Set<FonteCapa>> = preferencias.fontesCapa
+    val chaveGoogle: StateFlow<String> = preferencias.chaveGoogle
+
+    fun ativarFonteCapa(fonte: FonteCapa, ativa: Boolean) = preferencias.ativarFonteCapa(fonte, ativa)
+
+    fun definirChaveGoogle(chave: String) = preferencias.definirChaveGoogle(chave)
 
     private val _estado = MutableStateFlow<EstadoAtualizacao>(EstadoAtualizacao.Ocioso)
     val estado: StateFlow<EstadoAtualizacao> = _estado.asStateFlow()

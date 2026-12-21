@@ -41,7 +41,14 @@ class LivroRepository(private val dao: LivroDao, private val api: LivroApi) {
      * Status, avaliação, anotações e datas ficam como estão. Devolve true se algo mudou.
      */
     suspend fun completarDados(livro: Livro): Boolean {
-        val novo = api.buscar(livro.isbn) ?: return false
+        val novo = api.buscar(livro.isbn)
+        if (novo == null) {
+            // nenhuma base conhece o ISBN: ainda dá para achar a capa pelo título
+            if (livro.capaUrl != null) return false
+            val capa = api.buscarCapa(livro) ?: return false
+            dao.atualizar(livro.copy(capaUrl = capa))
+            return true
+        }
         val completo = livro.copy(
             autor = if (livro.autor == "Autor desconhecido") novo.autor else livro.autor,
             editora = livro.editora ?: novo.editora,
