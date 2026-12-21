@@ -14,6 +14,8 @@ O projeto tem duas partes que usam o mesmo formato de dados:
 
 A biblioteca pode ser levada de um para o outro com **Exportar/Importar JSON**.
 
+As regras de dados, de layout e de release estão em [ESPECIFICACAO.md](ESPECIFICACAO.md).
+
 ---
 
 ## App Android
