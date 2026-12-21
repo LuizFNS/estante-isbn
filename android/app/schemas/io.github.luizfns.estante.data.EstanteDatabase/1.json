@@ -1,0 +1,125 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "e849bcd02ce004d00249a6cbab1db8a6",
+    "entities": [
+      {
+        "tableName": "livros",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`isbn` TEXT NOT NULL, `titulo` TEXT NOT NULL, `autor` TEXT NOT NULL, `editora` TEXT, `ano` INTEGER, `paginas` INTEGER, `generos` TEXT NOT NULL, `capa_url` TEXT, `status` TEXT NOT NULL, `avaliacao` INTEGER, `notas` TEXT, `adicionado_em` INTEGER NOT NULL, `lido_em` INTEGER, PRIMARY KEY(`isbn`))",
+        "fields": [
+          {
+            "fieldPath": "isbn",
+            "columnName": "isbn",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titulo",
+            "columnName": "titulo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "autor",
+            "columnName": "autor",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "editora",
+            "columnName": "editora",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ano",
+            "columnName": "ano",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "paginas",
+            "columnName": "paginas",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "generos",
+            "columnName": "generos",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capaUrl",
+            "columnName": "capa_url",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "avaliacao",
+            "columnName": "avaliacao",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "notas",
+            "columnName": "notas",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "adicionadoEm",
+            "columnName": "adicionado_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lidoEm",
+            "columnName": "lido_em",
+            "affinity": "INTEGER",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "isbn"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_livros_status",
+            "unique": false,
+            "columnNames": [
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livros_status` ON `${TABLE_NAME}` (`status`)"
+          },
+          {
+            "name": "index_livros_autor",
+            "unique": false,
+            "columnNames": [
+              "autor"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livros_autor` ON `${TABLE_NAME}` (`autor`)"
+          }
+        ],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e849bcd02ce004d00249a6cbab1db8a6')"
+    ]
+  }
+}

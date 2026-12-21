@@ -24,9 +24,8 @@ Baixe o `estante-isbn-vX.Y.Z.apk` na [página de releases](../../releases/latest
 e abra no celular (é preciso permitir a instalação de apps de fontes
 desconhecidas). Requer Android 8.0 ou superior.
 
-> O APK das releases é assinado com a chave de debug gerada no CI. Para atualizar
-> de uma versão para outra pode ser necessário desinstalar a anterior antes; use
-> **Exportar JSON** para guardar a estante e **Importar JSON** depois.
+> As releases são assinadas sempre com a mesma chave, então uma versão nova
+> instala por cima da anterior sem perder a estante.
 
 ### Funcionalidades
 
@@ -64,6 +63,19 @@ cd android
 ./gradlew assembleDebug        # gera app/build/outputs/apk/debug/app-debug.apk
 ./gradlew testDebugUnitTest    # testes unitários
 ```
+
+Para gerar o APK de release assinado, crie `android/keystore.properties`
+(ignorado pelo git) apontando para a sua chave:
+
+```properties
+storeFile=/caminho/para/estante-release.jks
+storePassword=...
+keyAlias=estante
+keyPassword=...
+```
+
+e rode `./gradlew assembleRelease` (saída em `app/build/outputs/apk/release/`).
+Sem esse arquivo o build de release sai sem assinatura.
 
 ### Estrutura
 
@@ -179,11 +191,13 @@ Ao importar, livros cujo ISBN já está na estante são mantidos como estão.
 
 ## Releases
 
-Cada push em `main` roda os testes e gera o APK como artefato do GitHub Actions.
-Uma tag `vX.Y.Z` publica uma release com o APK anexado:
+O workflow do GitHub Actions roda os testes do desktop e do Android e gera um
+APK de debug como artefato em cada push e pull request. As releases trazem o
+APK de release (minificado com R8 e assinado):
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+cd android && ./gradlew assembleRelease
+gh release create v1.0.0 app/build/outputs/apk/release/app-release.apk#estante-isbn-v1.0.0.apk
 ```
 
 ## Créditos

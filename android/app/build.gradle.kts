@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -17,8 +19,27 @@ android {
         versionName = "1.0.0"
     }
 
+    // Assinatura da release: android/keystore.properties (fora do git) ou variáveis de ambiente.
+    val chave = Properties().apply {
+        rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+    }
+    fun valor(nome: String, env: String) = chave.getProperty(nome) ?: System.getenv(env)
+    val arquivoChave = valor("storeFile", "ESTANTE_KEYSTORE")
+
+    signingConfigs {
+        if (arquivoChave != null) {
+            create("release") {
+                storeFile = file(arquivoChave)
+                storePassword = valor("storePassword", "ESTANTE_KEYSTORE_PASSWORD")
+                keyAlias = valor("keyAlias", "ESTANTE_KEY_ALIAS")
+                keyPassword = valor("keyPassword", "ESTANTE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
