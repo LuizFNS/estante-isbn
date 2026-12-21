@@ -11,12 +11,15 @@ import java.time.temporal.ChronoUnit
 /**
  * Formato de troca entre o app e o scanner desktop:
  * { "versao": 1, "exportado_em": "...", "livros": [ {isbn, titulo, autor, ...} ] }
+ * Desde a v1.3 o app também grava "pastas": [ {nome, isbns: [...]} ] (o desktop ignora).
  * A importação também aceita o antigo barcodes.json (uma lista de livros).
  */
 object ExportacaoJson {
     private const val VERSAO = 1
 
-    fun exportar(livros: List<Livro>): String {
+    data class Importacao(val livros: List<Livro>, val pastas: Map<String, List<String>>)
+
+    fun exportar(livros: List<Livro>, pastas: Map<String, List<String>> = emptyMap()): String {
         val arr = JSONArray()
         livros.forEach { l ->
             arr.put(
@@ -37,18 +40,39 @@ object ExportacaoJson {
                     .put("lido_em", l.lidoEm?.let(::iso) ?: JSONObject.NULL)
             )
         }
-        return JSONObject()
+        val raiz = JSONObject()
             .put("versao", VERSAO)
             .put("exportado_em", iso(System.currentTimeMillis()))
             .put("livros", arr)
-            .toString(2)
+        if (pastas.isNotEmpty()) {
+            val p = JSONArray()
+            pastas.forEach { (nome, isbns) -> p.put(JSONObject().put("nome", nome).put("isbns", JSONArray(isbns))) }
+            raiz.put("pastas", p)
+        }
+        return raiz.toString(2)
     }
 
-    fun importar(texto: String): List<Livro> {
+    fun importar(texto: String): List<Livro> = ler(texto).livros
+
+    fun ler(texto: String): Importacao {
         val t = texto.trim()
-        val arr = if (t.startsWith("[")) JSONArray(t) else JSONObject(t).getJSONArray("livros")
-        return (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let(::paraLivro) }
+        if (t.startsWith("[")) return Importacao(livros(JSONArray(t)), emptyMap())
+        val raiz = JSONObject(t)
+        val pastas = LinkedHashMap<String, List<String>>()
+        raiz.optJSONArray("pastas")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                val nome = o.texto("nome") ?: continue
+                pastas[nome] = o.optJSONArray("isbns")?.let { a ->
+                    (0 until a.length()).mapNotNull { a.optString(it).takeIf(String::isNotBlank) }
+                }.orEmpty()
+            }
+        }
+        return Importacao(livros(raiz.getJSONArray("livros")), pastas)
     }
+
+    private fun livros(arr: JSONArray): List<Livro> =
+        (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.let(::paraLivro) }
 
     private fun paraLivro(o: JSONObject): Livro? {
         val isbn = o.optString("isbn").takeIf(String::isNotBlank) ?: return null
@@ -63,7 +87,7 @@ object ExportacaoJson {
             editora = o.texto("editora"),
             ano = o.inteiro("ano"),
             paginas = o.inteiro("paginas"),
-            generos = (0 until (generos?.length() ?: 0)).map { generos!!.getString(it) }.take(5),
+            generos = (0 until (generos?.length() ?: 0)).mapNotNull { generos!!.optString(it).takeIf(String::isNotBlank) },
             capaUrl = o.texto("capa_url") ?: o.texto("capa"),
             sinopse = o.texto("sinopse"),
             status = status,

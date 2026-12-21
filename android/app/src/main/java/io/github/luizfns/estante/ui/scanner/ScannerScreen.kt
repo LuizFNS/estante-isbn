@@ -96,6 +96,7 @@ fun ScannerScreen(vm: ScannerViewModel, abrirLivro: (String) -> Unit) {
         if (temPermissao) {
             VisorCamera(
                 aoLer = vm::aoLer,
+                aoDetectar = vm::aoDetectar,
                 aoPronta = { camera = it },
             )
             MiraDeLeitura(Modifier.align(Alignment.Center))
@@ -141,8 +142,7 @@ fun ScannerScreen(vm: ScannerViewModel, abrirLivro: (String) -> Unit) {
         DialogoIsbn(
             aoConfirmar = { isbn ->
                 digitar = false
-                vm.escanearOutro()
-                vm.aoLer(isbn)
+                vm.buscarDigitado(isbn)
             },
             aoCancelar = { digitar = false },
         )
@@ -150,16 +150,19 @@ fun ScannerScreen(vm: ScannerViewModel, abrirLivro: (String) -> Unit) {
 }
 
 @Composable
-private fun VisorCamera(aoLer: (String) -> Unit, aoPronta: (Camera?) -> Unit) {
+private fun VisorCamera(aoLer: (String) -> Boolean, aoDetectar: (Boolean) -> Unit, aoPronta: (Camera?) -> Unit) {
     val ctx = LocalContext.current
     val dono = LocalLifecycleOwner.current
     val haptico = LocalHapticFeedback.current
     val executor = remember { Executors.newSingleThreadExecutor() }
     val analisador = remember {
-        AnalisadorIsbn(aoConfirmar = { isbn ->
-            haptico.performHapticFeedback(HapticFeedbackType.LongPress)
-            aoLer(isbn)
-        })
+        AnalisadorIsbn(
+            aoConfirmar = { isbn ->
+                // vibra só quando a leitura foi aceita (a câmera confirma o mesmo código várias vezes)
+                if (aoLer(isbn)) haptico.performHapticFeedback(HapticFeedbackType.LongPress)
+            },
+            aoDetectar = aoDetectar,
+        )
     }
 
     DisposableEffect(Unit) {

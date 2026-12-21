@@ -39,9 +39,22 @@ desconhecidas). Requer Android 8.0 ou superior.
   [Fontes de consulta](#fontes-de-consulta). Se nenhuma base conhecer o ISBN,
   dá para adicionar com título e autor digitados.
 - **Estante**: grade de capas com busca (título, autor, gênero ou ISBN, sem
-  diferenciar acentos), filtro por status e ordenação.
+  diferenciar acentos), filtros por status e por gênero e ordenação. Toque e
+  segure um livro para selecionar vários e colocá-los em pastas de uma vez.
+- **Pastas** (aba Pastas da estante):
+  - **Minhas pastas**: crie, renomeie e exclua pastas como "Favoritos" ou
+    "Emprestados" e coloque os livros que quiser. Um livro pode estar em
+    várias pastas; excluir uma pasta não apaga os livros.
+  - **Organização automática**: pastas montadas sozinhas por **gênero**,
+    **autor**, **editora** ou **década**. Qualquer uma pode ser salva como
+    pasta sua, e "Criar pastas por gênero" gera uma pasta para cada gênero da
+    estante de uma vez.
+  - Na tela do livro, "Adicionar à pasta" sugere pastas com os gêneros e os
+    autores dele. Tocar num gênero ou no autor abre os livros relacionados.
 - **Detalhes do livro**: sinopse, status (Quero ler / Lendo / Lido), avaliação
-  de 1 a 5 estrelas, anotações, datas de inclusão e de leitura, remoção. O botão
+  de 1 a 5 estrelas, anotações, pastas, datas de inclusão e de leitura, remoção.
+  O lápis abre a **edição das informações** (título, autor, editora, ano,
+  páginas, gêneros, endereço da capa e sinopse). O botão
   de nuvem consulta as fontes de novo e preenche o que estiver faltando (capa,
   sinopse, páginas…) sem mexer em status, nota ou anotações.
 - **Estatísticas**: total, lidos no ano, páginas lidas, nota média, livros lidos
@@ -57,7 +70,11 @@ desconhecidas). Requer Android 8.0 ou superior.
     Na primeira vez o Android pede para permitir que o app instale atualizações.
   - **Fontes de consulta** e **Busca de capa**: liga e desliga cada base e
     guarda a chave opcional do Google Books.
-- Tema claro/escuro, com as cores do sistema no Android 12+.
+- **Aparência** (Ajustes): temas **Cerejeira**, **Pêssego**, **Natureza**,
+  **Instagram** e **Clássico** (e as cores do papel de parede no Android 12+),
+  cada um com versão clara e escura; o modo pode seguir o sistema ou ficar
+  fixo em claro ou escuro. Os cabeçalhos usam o degradê do tema, e os títulos
+  usam fonte com serifa.
 
 ### Fontes de consulta
 
@@ -128,11 +145,16 @@ Sem esse arquivo o build de release sai sem assinatura.
 
 ```
 android/app/src/main/java/io/github/luizfns/estante/
-├── data/            Livro (entidade), LivroDao, EstanteDatabase, LivroApi,
-│                    LivroRepository, ExportacaoJson
-├── ui/biblioteca/   estante com busca, filtros e exportação
+├── data/            Livro e Pasta (entidades), DAOs, EstanteDatabase, LivroApi,
+│                    BuscaCapa, LivroRepository, Organizacao (agrupamentos e
+│                    formulário de edição), ExportacaoJson, Preferencias
+├── ui/biblioteca/   estante com busca, filtros, seleção, pastas e exportação
+├── ui/pasta/        conteúdo de uma pasta (do usuário ou automática)
+├── ui/editar/       edição das informações do livro
 ├── ui/scanner/      câmera, AnalisadorIsbn (ML Kit) e painel de resultado
-├── ui/detalhe/      status, avaliação e anotações
+├── ui/detalhe/      status, avaliação, anotações e pastas do livro
+├── ui/ajustes/      aparência, atualizações e fontes
+├── ui/theme/        temas (Temas.kt) e tipografia
 ├── ui/estatisticas/ números e gráficos
 └── util/Isbn.kt     validação e conversão ISBN-10 → ISBN-13
 ```
@@ -195,14 +217,15 @@ python -m unittest discover -s tests -v
 
 ## Banco de dados
 
-As duas partes usam a mesma tabela `livros`:
+As duas partes usam a mesma tabela `livros` (o app Android tem ainda as tabelas
+`pastas` e `livro_pasta`, desde a v1.3):
 
 | Coluna | Tipo | Observação |
 |---|---|---|
 | `isbn` | TEXT | chave primária, sempre ISBN-13 |
 | `titulo`, `autor` | TEXT | obrigatórios |
 | `editora`, `ano`, `paginas` | TEXT / INTEGER | opcionais |
-| `generos` | TEXT | lista JSON, até 5 itens |
+| `generos` | TEXT | lista JSON (até 5 vindos das fontes; mais se editados à mão) |
 | `capa_url` | TEXT | URL da capa |
 | `sinopse` | TEXT | desde a v1.1 |
 | `status` | TEXT | `QUERO_LER`, `LENDO` ou `LIDO` |
@@ -237,7 +260,14 @@ As duas partes usam a mesma tabela `livros`:
 }
 ```
 
-Ao importar, livros cujo ISBN já está na estante são mantidos como estão.
+Desde a v1.3 o app também grava as pastas, que o scanner desktop ignora:
+
+```json
+"pastas": [ { "nome": "Favoritos", "isbns": ["9788533608818"] } ]
+```
+
+Ao importar, livros cujo ISBN já está na estante são mantidos como estão, e as
+pastas do arquivo são criadas (ou completadas, se já existirem).
 
 ---
 

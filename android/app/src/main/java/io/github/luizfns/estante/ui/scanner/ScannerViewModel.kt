@@ -26,9 +26,27 @@ class ScannerViewModel(private val repo: LivroRepository) : ViewModel() {
     private val _estado = MutableStateFlow<EstadoScanner>(EstadoScanner.Aguardando)
     val estado: StateFlow<EstadoScanner> = _estado.asStateFlow()
 
-    /** Chamado pela câmera ou pela digitação manual. Ignora leituras enquanto há um resultado na tela. */
-    fun aoLer(isbn: String) {
-        if (_estado.value != EstadoScanner.Aguardando) return
+    /**
+     * ISBN cujo resultado acabou de ser fechado: é ignorado enquanto continuar na
+     * frente da câmera, para o mesmo livro não reabrir logo depois de "Escanear outro".
+     */
+    private var ignorado: String? = null
+
+    /** Chamado pela câmera (várias vezes por segundo). Ignora leituras enquanto há um resultado na tela. */
+    fun aoLer(isbn: String): Boolean {
+        if (_estado.value != EstadoScanner.Aguardando || isbn == ignorado) return false
+        buscar(isbn)
+        return true
+    }
+
+    /** A câmera deixou de ver qualquer código: o último livro pode ser lido de novo. */
+    fun aoDetectar(viuCodigo: Boolean) {
+        if (!viuCodigo) ignorado = null
+    }
+
+    /** ISBN digitado: busca sempre, mesmo que seja o último lido. */
+    fun buscarDigitado(isbn: String) {
+        ignorado = null
         buscar(isbn)
     }
 
@@ -37,6 +55,7 @@ class ScannerViewModel(private val repo: LivroRepository) : ViewModel() {
     }
 
     private fun buscar(isbn: String) {
+        ignorado = isbn
         _estado.value = EstadoScanner.Buscando(isbn)
         viewModelScope.launch {
             // Primeiro o banco local, como no scanner desktop; só depois a internet.
@@ -48,7 +67,7 @@ class ScannerViewModel(private val repo: LivroRepository) : ViewModel() {
                 repo.buscarOnline(isbn)?.let { EstadoScanner.Encontrado(it) }
                     ?: EstadoScanner.NaoEncontrado(isbn)
             } catch (e: IOException) {
-                EstadoScanner.Erro(isbn, "Sem conexão. Verifique a internet e tente de novo.")
+                EstadoScanner.Erro(isbn, e.message?.takeIf { "Ajustes" in it } ?: "Sem conexão. Verifique a internet e tente de novo.")
             }
         }
     }

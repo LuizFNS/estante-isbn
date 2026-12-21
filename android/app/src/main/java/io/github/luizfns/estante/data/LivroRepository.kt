@@ -1,10 +1,18 @@
 package io.github.luizfns.estante.data
 
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 
-class LivroRepository(private val dao: LivroDao, private val api: LivroApi) {
+class LivroRepository(
+    private val db: EstanteDatabase,
+    private val api: LivroApi,
+) {
+    private val dao = db.livroDao()
+    private val pastaDao = db.pastaDao()
 
     val livros: Flow<List<Livro>> = dao.observarTodos()
+    val pastas: Flow<List<Pasta>> = pastaDao.observarPastas()
+    val vinculos: Flow<List<LivroPasta>> = pastaDao.observarVinculos()
 
     fun observar(isbn: String): Flow<Livro?> = dao.observar(isbn)
 
@@ -22,52 +30,119 @@ class LivroRepository(private val dao: LivroDao, private val api: LivroApi) {
         return dao.inserir(novo) != -1L
     }
 
-    suspend fun mudarStatus(livro: Livro, status: StatusLeitura) {
-        val lidoEm = when {
-            status != StatusLeitura.LIDO -> null
-            else -> livro.lidoEm ?: System.currentTimeMillis()
-        }
-        dao.atualizar(livro.copy(status = status, lidoEm = lidoEm))
+    // As alterações abaixo leem o livro atual do banco e mudam só a coluna
+    // envolvida. Antes o app regravava a cópia que a tela tinha em mãos e podia
+    // desfazer uma mudança feita logo antes (ou durante a busca nas fontes).
+
+    suspend fun mudarStatus(isbn: String, status: StatusLeitura) = db.withTransaction {
+        val atual = dao.obter(isbn) ?: return@withTransaction
+        val lidoEm = if (status != StatusLeitura.LIDO) null else atual.lidoEm ?: System.currentTimeMillis()
+        dao.definirStatus(isbn, status.name, lidoEm)
     }
 
-    suspend fun avaliar(livro: Livro, nota: Int?) =
-        dao.atualizar(livro.copy(avaliacao = nota?.coerceIn(1, 5)))
+    suspend fun avaliar(isbn: String, nota: Int?) = dao.definirAvaliacao(isbn, nota?.coerceIn(1, 5))
 
-    suspend fun anotar(livro: Livro, notas: String) =
-        dao.atualizar(livro.copy(notas = notas.ifBlank { null }))
+    suspend fun anotar(isbn: String, notas: String) = dao.definirNotas(isbn, notas.ifBlank { null })
+
+    /** Salva os dados editados à mão (título, autor, gêneros, capa…). */
+    suspend fun editar(isbn: String, form: FormLivro): Boolean = db.withTransaction {
+        val atual = dao.obter(isbn) ?: return@withTransaction false
+        gravarDados(form.aplicarEm(atual))
+        true
+    }
 
     /**
      * Busca o livro de novo nas fontes e preenche só o que está vazio.
      * Status, avaliação, anotações e datas ficam como estão. Devolve true se algo mudou.
      */
-    suspend fun completarDados(livro: Livro): Boolean {
-        val novo = api.buscar(livro.isbn)
-        if (novo == null) {
-            // nenhuma base conhece o ISBN: ainda dá para achar a capa pelo título
-            if (livro.capaUrl != null) return false
-            val capa = api.buscarCapa(livro) ?: return false
-            dao.atualizar(livro.copy(capaUrl = capa))
-            return true
+    suspend fun completarDados(isbn: String): Boolean {
+        val antes = dao.obter(isbn) ?: return false
+        val novo = api.buscar(isbn)
+        val capa = if (novo == null && antes.capaUrl == null) api.buscarCapa(antes) else null
+        // A rede pode levar vários segundos: o livro é relido para não perder o que mudou nesse meio-tempo.
+        return db.withTransaction {
+            val atual = dao.obter(isbn) ?: return@withTransaction false
+            val completo = when {
+                novo != null -> Organizacao.completar(atual, novo)
+                capa != null && atual.capaUrl == null -> atual.copy(capaUrl = capa)
+                else -> atual
+            }
+            if (completo == atual) return@withTransaction false
+            gravarDados(completo)
+            true
         }
-        val completo = livro.copy(
-            autor = if (livro.autor == "Autor desconhecido") novo.autor else livro.autor,
-            editora = livro.editora ?: novo.editora,
-            ano = livro.ano ?: novo.ano,
-            paginas = livro.paginas ?: novo.paginas,
-            generos = livro.generos.ifEmpty { novo.generos },
-            capaUrl = livro.capaUrl ?: novo.capaUrl,
-            sinopse = livro.sinopse ?: novo.sinopse,
-        )
-        if (completo == livro) return false
-        dao.atualizar(completo)
-        return true
     }
 
-    suspend fun remover(livro: Livro) = dao.remover(livro)
+    private suspend fun gravarDados(l: Livro) =
+        dao.definirDados(l.isbn, l.titulo, l.autor, l.editora, l.ano, l.paginas, l.generos, l.capaUrl, l.sinopse)
 
-    suspend fun exportarJson(): String = ExportacaoJson.exportar(dao.todos())
+    suspend fun remover(livro: Livro) = db.withTransaction {
+        pastaDao.desvincularLivro(livro.isbn)
+        dao.remover(livro)
+    }
+
+    // ---------- pastas ----------
+
+    /** Cria a pasta (ou reaproveita uma com o mesmo nome) e devolve o id. */
+    suspend fun criarPasta(nome: String): Long = db.withTransaction {
+        val limpo = nome.trim().replace(Regex("\\s+"), " ")
+        require(limpo.isNotEmpty()) { "Nome vazio" }
+        pastaDao.porNome(limpo)?.id ?: pastaDao.inserir(Pasta(nome = limpo))
+    }
+
+    /** Devolve false se já existir outra pasta com esse nome. */
+    suspend fun renomearPasta(id: Long, nome: String): Boolean = db.withTransaction {
+        val limpo = nome.trim().replace(Regex("\\s+"), " ")
+        if (limpo.isEmpty()) return@withTransaction false
+        val outra = pastaDao.porNome(limpo)
+        if (outra != null && outra.id != id) return@withTransaction false
+        pastaDao.renomear(id, limpo)
+        true
+    }
+
+    suspend fun removerPasta(id: Long) = db.withTransaction {
+        pastaDao.esvaziar(id)
+        pastaDao.remover(id)
+    }
+
+    suspend fun adicionarAPasta(pastaId: Long, isbns: Collection<String>) =
+        pastaDao.vincular(isbns.map { LivroPasta(pastaId, it) })
+
+    suspend fun removerDaPasta(pastaId: Long, isbns: Collection<String>) =
+        pastaDao.desvincular(pastaId, isbns.toList())
+
+    suspend fun criarPastaCom(nome: String, isbns: Collection<String>): Long = db.withTransaction {
+        val id = criarPasta(nome)
+        adicionarAPasta(id, isbns)
+        id
+    }
+
+    /** Uma pasta para cada gênero da estante, com os livros daquele gênero. Devolve quantas foram criadas. */
+    suspend fun criarPastasPorGenero(): Int = db.withTransaction {
+        val livros = dao.todos()
+        val antes = pastaDao.pastas().size
+        Organizacao.agrupar(livros, Agrupamento.GENERO)
+            .filter { it.nome != Agrupamento.GENERO.vazio }
+            .forEach { g -> criarPastaCom(g.nome, g.livros.map { it.isbn }) }
+        pastaDao.pastas().size - antes
+    }
+
+    // ---------- exportação ----------
+
+    suspend fun exportarJson(): String {
+        val pastas = pastaDao.pastas()
+        val vinculos = pastaDao.vinculos().groupBy({ it.pastaId }, { it.isbn })
+        return ExportacaoJson.exportar(dao.todos(), pastas.associate { it.nome to vinculos[it.id].orEmpty() })
+    }
 
     /** Devolve quantos livros novos entraram (os já existentes são mantidos). */
-    suspend fun importarJson(texto: String): Int =
-        ExportacaoJson.importar(texto).count { dao.inserir(it) != -1L }
+    suspend fun importarJson(texto: String): Int {
+        val dados = ExportacaoJson.ler(texto)
+        return db.withTransaction {
+            val novos = dados.livros.count { dao.inserir(it) != -1L }
+            val existentes = dao.isbns().toSet()
+            dados.pastas.forEach { (nome, isbns) -> criarPastaCom(nome, isbns.filter { it in existentes }) }
+            novos
+        }
+    }
 }

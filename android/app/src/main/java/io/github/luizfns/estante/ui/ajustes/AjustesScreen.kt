@@ -49,6 +49,26 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luizfns.estante.data.Fonte
 import io.github.luizfns.estante.data.FonteCapa
+import io.github.luizfns.estante.data.ModoEscuro
+import io.github.luizfns.estante.data.Tema
+import io.github.luizfns.estante.ui.componentes.CabecalhoDegrade
+import io.github.luizfns.estante.ui.theme.Paletas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import android.os.Build
 import java.io.File
 import java.util.Locale
 
@@ -60,6 +80,8 @@ fun AjustesScreen(vm: AjustesViewModel) {
     val verificarAoAbrir by vm.verificarAoAbrir.collectAsStateWithLifecycle()
     val fontesCapa by vm.fontesCapa.collectAsStateWithLifecycle()
     val chaveGoogle by vm.chaveGoogle.collectAsStateWithLifecycle()
+    val tema by vm.tema.collectAsStateWithLifecycle()
+    val modoEscuro by vm.modoEscuro.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val links = LocalUriHandler.current
     val atualizador = vm.atualizador
@@ -80,7 +102,7 @@ fun AjustesScreen(vm: AjustesViewModel) {
         if (apk != null && atualizador.podeInstalar()) instalar(apk)
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Ajustes") }) }) { padding ->
+    Scaffold(topBar = { CabecalhoDegrade("Ajustes", "Aparência, fontes e atualizações") }) { padding ->
         Column(
             Modifier
                 .padding(padding)
@@ -89,6 +111,38 @@ fun AjustesScreen(vm: AjustesViewModel) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // ---------- Aparência ----------
+            Secao("Aparência") {
+                Text("Tema", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Tema.entries
+                        .filter { it != Tema.SISTEMA || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }
+                        .forEach { t -> AmostraTema(t, selecionado = t == tema) { vm.definirTema(t) } }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    tema.descricao,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(16.dp))
+                Text("Modo", style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(8.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    ModoEscuro.entries.forEachIndexed { i, m ->
+                        SegmentedButton(
+                            selected = m == modoEscuro,
+                            onClick = { vm.definirModoEscuro(m) },
+                            shape = SegmentedButtonDefaults.itemShape(i, ModoEscuro.entries.size),
+                        ) { Text(m.rotulo) }
+                    }
+                }
+            }
+
             // ---------- Atualizações ----------
             Secao("Atualizações") {
                 Text("Versão instalada: ${atualizador.versaoInstalada}", style = MaterialTheme.typography.bodyMedium)
@@ -229,11 +283,75 @@ fun AjustesScreen(vm: AjustesViewModel) {
     }
 }
 
+/** Cartão do seletor de tema: degradê + três bolinhas da paleta. */
+@Composable
+private fun AmostraTema(tema: Tema, selecionado: Boolean, aoEscolher: () -> Unit) {
+    val paleta = Paletas.de(tema)
+    val cores = if (tema == Tema.SISTEMA) {
+        listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
+    } else paleta.amostra
+    val degrade = if (tema == Tema.SISTEMA) listOf(cores[0], MaterialTheme.colorScheme.surface) else paleta.degradeClaro
+    Surface(
+        onClick = aoEscolher,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier
+            .width(104.dp)
+            .then(
+                if (selecionado) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.large)
+                else Modifier
+            ),
+    ) {
+        Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(degrade)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy((-6).dp)) {
+                    cores.forEach { c ->
+                        Box(
+                            Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(c)
+                                .border(2.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f), CircleShape)
+                        )
+                    }
+                }
+                if (selecionado) {
+                    Icon(
+                        Icons.Filled.Check, "Tema atual",
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(4.dp)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                            .padding(2.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tema.rotulo,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 private fun Secao(titulo: String, conteudo: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Column(Modifier.padding(16.dp)) {
-            Text(titulo, style = MaterialTheme.typography.titleMedium)
+            Text(titulo, style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.height(8.dp))
             conteudo()
         }

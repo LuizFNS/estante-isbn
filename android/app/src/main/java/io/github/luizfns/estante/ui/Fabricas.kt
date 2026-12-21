@@ -8,7 +8,9 @@ import io.github.luizfns.estante.EstanteApp
 import io.github.luizfns.estante.ui.ajustes.AjustesViewModel
 import io.github.luizfns.estante.ui.biblioteca.BibliotecaViewModel
 import io.github.luizfns.estante.ui.detalhe.DetalheViewModel
+import io.github.luizfns.estante.ui.editar.EditarLivroViewModel
 import io.github.luizfns.estante.ui.estatisticas.EstatisticasViewModel
+import io.github.luizfns.estante.ui.pasta.PastaViewModel
 import io.github.luizfns.estante.ui.scanner.ScannerViewModel
 
 object Fabricas {
@@ -18,6 +20,8 @@ object Fabricas {
         initializer { EstatisticasViewModel(app().repositorio) }
         initializer { AjustesViewModel(app().preferencias, app().atualizador) }
         initializer { DetalheViewModel(app().repositorio, createSavedStateHandle()) }
+        initializer { PastaViewModel(app().repositorio, createSavedStateHandle()) }
+        initializer { EditarLivroViewModel(app().repositorio, createSavedStateHandle()) }
     }
 
     private fun androidx.lifecycle.viewmodel.CreationExtras.app() = this[APPLICATION_KEY] as EstanteApp

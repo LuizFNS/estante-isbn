@@ -18,26 +18,45 @@ class Conversores {
     @TypeConverter
     fun paraLista(texto: String?): List<String> {
         if (texto.isNullOrBlank()) return emptyList()
-        val arr = JSONArray(texto)
-        return List(arr.length()) { arr.getString(it) }
+        val arr = runCatching { JSONArray(texto) }.getOrNull() ?: return listOf(texto)
+        return (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
     }
 }
 
-@Database(entities = [Livro::class], version = 2, exportSchema = true)
+@Database(entities = [Livro::class, Pasta::class, LivroPasta::class], version = 3, exportSchema = true)
 @TypeConverters(Conversores::class)
 abstract class EstanteDatabase : RoomDatabase() {
     abstract fun livroDao(): LivroDao
+    abstract fun pastaDao(): PastaDao
 
     companion object {
         fun criar(context: Context): EstanteDatabase =
             Room.databaseBuilder(context, EstanteDatabase::class.java, "biblioteca.db")
-                .addMigrations(MIGRACAO_1_2)
+                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3)
                 .build()
 
         /** v1.1: coluna de sinopse. */
         val MIGRACAO_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE livros ADD COLUMN sinopse TEXT")
+            }
+        }
+
+        /** v1.3: pastas. O SQL é o mesmo do schema gerado pelo Room (schemas/.../3.json). */
+        val MIGRACAO_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `pastas` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`nome` TEXT NOT NULL, `criada_em` INTEGER NOT NULL)"
+                )
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_pastas_nome` ON `pastas` (`nome`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `livro_pasta` (`pasta_id` INTEGER NOT NULL, `isbn` TEXT NOT NULL, " +
+                        "PRIMARY KEY(`pasta_id`, `isbn`), " +
+                        "FOREIGN KEY(`pasta_id`) REFERENCES `pastas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , " +
+                        "FOREIGN KEY(`isbn`) REFERENCES `livros`(`isbn`) ON UPDATE CASCADE ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_livro_pasta_isbn` ON `livro_pasta` (`isbn`)")
             }
         }
     }

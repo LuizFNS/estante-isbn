@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.luizfns.estante"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
 
         // repositório de onde o app busca atualizações (aba Ajustes)
         buildConfigField("String", "REPOSITORIO", "\"LuizFNS/estante-isbn\"")
@@ -98,4 +98,6 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
 
     testImplementation("junit:junit:4.13.2")
+    // org.json de verdade nos testes (o do android.jar é só stub)
+    testImplementation("org.json:json:20240303")
 }

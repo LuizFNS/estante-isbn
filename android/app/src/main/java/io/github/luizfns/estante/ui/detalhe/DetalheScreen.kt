@@ -18,7 +18,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
@@ -46,7 +53,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.luizfns.estante.data.Agrupamento
 import io.github.luizfns.estante.data.Livro
+import io.github.luizfns.estante.data.Organizacao
+import io.github.luizfns.estante.ui.componentes.DialogoPastas
 import io.github.luizfns.estante.ui.componentes.Capa
 import io.github.luizfns.estante.ui.componentes.Estrelas
 import io.github.luizfns.estante.ui.scanner.SeletorStatus
@@ -58,12 +68,19 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetalheScreen(vm: DetalheViewModel, voltar: () -> Unit) {
+fun DetalheScreen(
+    vm: DetalheViewModel,
+    voltar: () -> Unit,
+    editar: () -> Unit,
+    abrirGrupo: (Agrupamento, String) -> Unit,
+    abrirPasta: (Long) -> Unit,
+) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val completando by vm.completando.collectAsStateWithLifecycle()
     val mensagem by vm.mensagem.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var confirmarRemocao by remember { mutableStateOf(false) }
+    var escolherPastas by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(mensagem) {
         mensagem?.let {
@@ -82,6 +99,9 @@ fun DetalheScreen(vm: DetalheViewModel, voltar: () -> Unit) {
                     IconButton(onClick = voltar) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
                 },
                 actions = {
+                    IconButton(onClick = editar, enabled = ui is DetalheUi.Pronto) {
+                        Icon(Icons.Filled.Edit, "Editar informações")
+                    }
                     if (completando) {
                         CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
                     } else {
@@ -98,11 +118,30 @@ fun DetalheScreen(vm: DetalheViewModel, voltar: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         when (val estado = ui) {
-            is DetalheUi.Pronto -> Conteudo(estado.livro, vm, Modifier.padding(padding))
+            is DetalheUi.Pronto -> Conteudo(
+                estado, vm, Modifier.padding(padding),
+                abrirGrupo = abrirGrupo,
+                abrirPasta = abrirPasta,
+                escolherPastas = { escolherPastas = true },
+            )
             else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
         }
+    }
+
+    val pronto = ui as? DetalheUi.Pronto
+    if (escolherPastas && pronto != null) {
+        DialogoPastas(
+            pastas = pronto.todasPastas,
+            marcadasInicio = remember { pronto.pastasDoLivro.map { it.id }.toSet() },
+            sugestoes = remember { vm.sugestoes() },
+            aoConfirmar = { marcadas, novas ->
+                vm.definirPastas(marcadas, novas)
+                escolherPastas = false
+            },
+            aoCancelar = { escolherPastas = false },
+        )
     }
 
     if (confirmarRemocao) {
@@ -120,7 +159,15 @@ fun DetalheScreen(vm: DetalheViewModel, voltar: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Conteudo(livro: Livro, vm: DetalheViewModel, modifier: Modifier) {
+private fun Conteudo(
+    estado: DetalheUi.Pronto,
+    vm: DetalheViewModel,
+    modifier: Modifier,
+    abrirGrupo: (Agrupamento, String) -> Unit,
+    abrirPasta: (Long) -> Unit,
+    escolherPastas: () -> Unit,
+) {
+    val livro = estado.livro
     var notas by rememberSaveable(livro.isbn) { mutableStateOf(livro.notas.orEmpty()) }
     val formato = remember {
         DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
@@ -134,12 +181,21 @@ private fun Conteudo(livro: Livro, vm: DetalheViewModel, modifier: Modifier) {
             .padding(horizontal = 16.dp),
     ) {
         Row {
-            Capa(livro.capaUrl, livro.titulo, Modifier.size(width = 120.dp, height = 180.dp))
+            Capa(livro.capaUrl, livro.titulo, Modifier.size(width = 120.dp, height = 180.dp), sombra = 8.dp)
             Spacer(Modifier.width(16.dp))
             Column {
                 Text(livro.titulo, style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(4.dp))
-                Text(livro.autor, style = MaterialTheme.typography.titleMedium)
+                val autores = Organizacao.autores(livro)
+                autores.forEach { a ->
+                    Text(
+                        a, style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable(onClickLabel = "Ver livros de $a") {
+                            abrirGrupo(Agrupamento.AUTOR, a)
+                        },
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 listOfNotNull(
                     livro.editora,
@@ -158,8 +214,34 @@ private fun Conteudo(livro: Livro, vm: DetalheViewModel, modifier: Modifier) {
         if (livro.generos.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                livro.generos.forEach { AssistChip(onClick = {}, label = { Text(it) }) }
+                livro.generos.forEach { g ->
+                    AssistChip(onClick = { abrirGrupo(Agrupamento.GENERO, g) }, label = { Text(g) })
+                }
             }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text("Pastas", style = MaterialTheme.typography.titleSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            estado.pastasDoLivro.forEach { p ->
+                InputChip(
+                    selected = true,
+                    onClick = { abrirPasta(p.id) },
+                    label = { Text(p.nome) },
+                    leadingIcon = { Icon(Icons.Filled.Folder, null, Modifier.size(InputChipDefaults.IconSize)) },
+                    trailingIcon = {
+                        Icon(
+                            Icons.Filled.Close, "Tirar de ${p.nome}",
+                            Modifier.size(InputChipDefaults.IconSize).clickable { vm.tirarDaPasta(p.id) },
+                        )
+                    },
+                )
+            }
+            AssistChip(
+                onClick = escolherPastas,
+                label = { Text("Adicionar à pasta") },
+                leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)) },
+            )
         }
 
         livro.sinopse?.let { Sinopse(it) }

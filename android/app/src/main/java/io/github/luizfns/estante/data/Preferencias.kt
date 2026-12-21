@@ -5,6 +5,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+/** Paletas do app (as cores ficam em ui/theme/Temas.kt). */
+enum class Tema(val rotulo: String, val descricao: String) {
+    CEREJEIRA("Cerejeira", "Rosa sakura e tons de casca"),
+    PESSEGO("Pêssego", "Pêssego, coral e mel"),
+    NATUREZA("Natureza", "Verde folha e madeira"),
+    INSTAGRAM("Instagram", "Degradê roxo, magenta e laranja"),
+    CLASSICO("Clássico", "Couro e papel envelhecido"),
+    SISTEMA("Do sistema", "Cores do papel de parede (Android 12+)"),
+}
+
+enum class ModoEscuro(val rotulo: String) {
+    SISTEMA("Automático"),
+    CLARO("Claro"),
+    ESCURO("Escuro"),
+}
+
 /** Ajustes do app guardados em SharedPreferences. */
 class Preferencias(context: Context) {
     private val prefs = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
@@ -21,6 +37,25 @@ class Preferencias(context: Context) {
 
     private val _verificarAoAbrir = MutableStateFlow(prefs.getBoolean(VERIFICAR, true))
     val verificarAoAbrir: StateFlow<Boolean> = _verificarAoAbrir.asStateFlow()
+
+    private val _tema = MutableStateFlow(lerEnum(TEMA, Tema.CEREJEIRA))
+    val tema: StateFlow<Tema> = _tema.asStateFlow()
+
+    private val _modoEscuro = MutableStateFlow(lerEnum(MODO_ESCURO, ModoEscuro.SISTEMA))
+    val modoEscuro: StateFlow<ModoEscuro> = _modoEscuro.asStateFlow()
+
+    private inline fun <reified E : Enum<E>> lerEnum(chave: String, padrao: E): E =
+        prefs.getString(chave, null)?.let { n -> enumValues<E>().firstOrNull { it.name == n } } ?: padrao
+
+    fun definirTema(tema: Tema) {
+        prefs.edit().putString(TEMA, tema.name).apply()
+        _tema.value = tema
+    }
+
+    fun definirModoEscuro(modo: ModoEscuro) {
+        prefs.edit().putString(MODO_ESCURO, modo.name).apply()
+        _modoEscuro.value = modo
+    }
 
     private fun lerFontes(): Set<Fonte> {
         val salvas = prefs.getStringSet(FONTES, null) ?: return Fonte.entries.toSet()
@@ -59,5 +94,7 @@ class Preferencias(context: Context) {
         const val FONTES_CAPA = "fontes_capa"
         const val CHAVE_GOOGLE = "chave_google_books"
         const val VERIFICAR = "verificar_atualizacao"
+        const val TEMA = "tema"
+        const val MODO_ESCURO = "modo_escuro"
     }
 }

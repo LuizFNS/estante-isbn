@@ -29,6 +29,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import android.net.Uri
+import androidx.lifecycle.Lifecycle
+import androidx.navigation.NavBackStackEntry
+import io.github.luizfns.estante.data.Agrupamento
+import io.github.luizfns.estante.data.Grupo
+import io.github.luizfns.estante.ui.editar.EditarLivroScreen
+import io.github.luizfns.estante.ui.pasta.PastaScreen
+import io.github.luizfns.estante.ui.pasta.PastaViewModel
 import io.github.luizfns.estante.ui.ajustes.AjustesScreen
 import io.github.luizfns.estante.ui.ajustes.AjustesViewModel
 import io.github.luizfns.estante.ui.ajustes.EstadoAtualizacao
@@ -88,6 +96,7 @@ fun EstanteNavHost() {
                     vm = viewModel(factory = Fabricas.todas),
                     abrirLivro = { nav.navigate("livro/$it") },
                     abrirScanner = { nav.irParaAba(Aba.SCANNER.rota) },
+                    abrirPasta = { nav.navigate(rotaPasta(it)) },
                 )
             }
             composable(Aba.SCANNER.rota) {
@@ -105,11 +114,50 @@ fun EstanteNavHost() {
             composable(
                 "livro/{isbn}",
                 arguments = listOf(navArgument("isbn") { type = NavType.StringType }),
-            ) {
-                DetalheScreen(vm = viewModel(factory = Fabricas.todas), voltar = { nav.popBackStack() })
+            ) { entrada ->
+                DetalheScreen(
+                    vm = viewModel(factory = Fabricas.todas),
+                    voltar = { nav.voltarDe(entrada) },
+                    editar = { nav.navigate("livro/${Uri.encode(entrada.arguments?.getString("isbn"))}/editar") },
+                    abrirGrupo = { tipo, nome -> nav.navigate("pasta/${tipo.name}/${Uri.encode(nome)}") },
+                    abrirPasta = { nav.navigate("pasta/${PastaViewModel.MANUAL}/$it") },
+                )
+            }
+            composable(
+                "livro/{isbn}/editar",
+                arguments = listOf(navArgument("isbn") { type = NavType.StringType }),
+            ) { entrada ->
+                EditarLivroScreen(vm = viewModel(factory = Fabricas.todas), voltar = { nav.voltarDe(entrada) })
+            }
+            composable(
+                "pasta/{tipo}/{chave}",
+                arguments = listOf(
+                    navArgument("tipo") { type = NavType.StringType },
+                    navArgument("chave") { type = NavType.StringType },
+                ),
+            ) { entrada ->
+                PastaScreen(
+                    vm = viewModel(factory = Fabricas.todas),
+                    voltar = { nav.voltarDe(entrada) },
+                    abrirLivro = { nav.navigate("livro/$it") },
+                )
             }
         }
     }
+}
+
+private fun rotaPasta(g: Grupo): String = when {
+    g.pastaId != null -> "pasta/${PastaViewModel.MANUAL}/${g.pastaId}"
+    else -> "pasta/${(g.agrupamento ?: Agrupamento.GENERO).name}/${Uri.encode(g.nome)}"
+}
+
+/**
+ * Volta só se a tela ainda for a atual. Antes, dois toques rápidos em "voltar"
+ * (ou voltar + o retorno automático depois de remover um livro) tiravam também
+ * a aba Estante da pilha e o app ficava numa tela em branco, sem barra inferior.
+ */
+private fun NavHostController.voltarDe(entrada: NavBackStackEntry) {
+    if (entrada.lifecycle.currentState == Lifecycle.State.RESUMED) popBackStack()
 }
 
 private fun NavHostController.irParaAba(rota: String) = navigate(rota) {

@@ -13,7 +13,7 @@ class EstanteApp : Application() {
     val atualizador: Atualizador by lazy { Atualizador(this) }
     val repositorio: LivroRepository by lazy {
         LivroRepository(
-            EstanteDatabase.criar(this).livroDao(),
+            EstanteDatabase.criar(this),
             LivroApi(
                 fontesAtivas = { preferencias.fontes.value },
                 chaveGoogle = { preferencias.chaveGoogle.value },
