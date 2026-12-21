@@ -37,7 +37,8 @@ desconhecidas). Requer Android 8.0 ou superior.
   um status e cada livro encontrado entra direto na estante, sem confirmação.
   Abaixo da câmera fica a lista dos últimos escaneados (5, 10, 20 ou 50, à
   escolha), com opção de mudar o status ou desfazer; os não encontrados podem
-  ser preenchidos com um toque.
+  ser preenchidos com um toque. Um livro que já está nessa lista é ignorado em
+  silêncio se a câmera o ler de novo (sem aviso de "já está na estante").
 - **Adicionar por nome**: busca pelo título (e autor) no Google Books e na
   Open Library. Se nada servir, **cadastrar à mão**, com só o título
   obrigatório; o ISBN é opcional (livros sem ISBN recebem um id interno e
@@ -48,7 +49,14 @@ desconhecidas). Requer Android 8.0 ou superior.
   [Fontes de consulta](#fontes-de-consulta). Se nenhuma base conhecer o ISBN,
   dá para adicionar com título e autor digitados.
 - **Estante**: grade de capas com busca (título, autor, gênero ou ISBN, sem
-  diferenciar acentos), filtros por status e por gênero e ordenação.
+  diferenciar acentos). A tela mostra só o essencial:
+  - atalhos para **Todos**, **Lendo**, **Quero ler** e **Lido**;
+  - o botão **Filtros** abre um painel com ordenação, todos os status, gênero
+    e LC; os filtros ativos aparecem como etiquetas que se tiram com um toque;
+  - o botão **Adicionar** escaneia, busca por nome ou cadastra à mão;
+  - o menu ⋮ tem **Buscar capas que faltam** e os submenus **Organizar
+    pastas** (nova pasta, pastas por gênero) e **Backup** (exportar e importar
+    JSON).
 - **Seleção múltipla** (toque e segure):
   - **Livros** (na estante ou dentro de uma pasta): colocar em pastas, mudar o
     status, tirar da pasta ou remover da estante, todos de uma vez.
@@ -70,9 +78,9 @@ desconhecidas). Requer Android 8.0 ou superior.
   Abandonado), avaliação
   de 1 a 5 estrelas, anotações, pastas, datas de inclusão e de leitura, remoção.
   O lápis abre a **edição das informações** (título, autor, editora, ano,
-  páginas, gêneros, endereço da capa e sinopse). O botão
-  de nuvem consulta as fontes de novo e preenche o que estiver faltando (capa,
-  sinopse, páginas…) sem mexer em status, nota ou anotações.
+  páginas, gêneros, endereço da capa e sinopse). No menu ⋮, "Completar dados
+  pelas fontes" consulta as bases de novo e preenche o que estiver faltando
+  (capa, sinopse, páginas…) sem mexer em status, nota ou anotações.
 - **Leitura coletiva (LC)**: na tela do livro, a etiqueta rápida "LC" marca o
   livro; dentro dela vão o grupo, a data e a hora do encontro e um lembrete por
   notificação nesse horário (pelo WorkManager, que sobrevive a reinícios). Os
@@ -89,6 +97,8 @@ desconhecidas). Requer Android 8.0 ou superior.
   A importação também aceita o antigo `barcodes.json`.
 - **Capa**: se as fontes de dados não trazem capa, ela é procurada à parte,
   inclusive pelo título no Google Books (veja [Busca de capa](#busca-de-capa)).
+  Tocar na capa (ou ⋮ → Buscar capa) mostra as capas candidatas de todas as
+  fontes para escolher, aceita um link colado e permite remover a capa.
 - **Ajustes**:
   - **Atualizações**: procura a última release deste repositório, mostra as
     novidades, baixa o APK e abre o instalador do Android. Pode procurar
@@ -126,6 +136,12 @@ procurada nesta ordem, parando na primeira que encontrar:
 2. **Busca no Google Books**: pesquisa `título autor` (título sem subtítulo e
    primeiro autor) e usa o primeiro resultado que tiver capa.
 3. **Open Library por título**: primeira obra com capa para o título e autor.
+
+Toda capa é conferida antes de ser usada: o endereço precisa devolver uma
+imagem de verdade (pelo menos 50×70 px), o que descarta as imagens de "sem
+capa" que algumas bases devolvem. Endereços `http` passam para `https`, que o
+Android exige. Para livros já cadastrados com capa quebrada, use ⋮ → Buscar
+capas que faltam na estante.
 
 Cada etapa pode ser desligada em Ajustes. A busca de imagens do Google em si
 não é usada: a página bloqueia acesso automatizado e a API oficial (Custom

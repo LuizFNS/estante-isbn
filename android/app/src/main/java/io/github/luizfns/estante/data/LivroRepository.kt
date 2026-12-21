@@ -35,6 +35,41 @@ class LivroRepository(
         return Organizacao.completar(livro, completo)
     }
 
+    // ---------- capas ----------
+
+    suspend fun capasCandidatas(isbn: String): List<String> {
+        val livro = dao.obter(isbn) ?: return emptyList()
+        return api.capasCandidatas(livro)
+    }
+
+    suspend fun definirCapa(isbn: String, url: String?) =
+        dao.definirCapa(isbn, url?.trim()?.ifEmpty { null }?.let(::https))
+
+    /**
+     * Procura capa para os livros sem capa ou com capa quebrada (link que não
+     * entrega imagem). [progresso] recebe (feitos, total). Devolve quantas capas novas.
+     */
+    suspend fun buscarCapasFaltando(progresso: (Int, Int) -> Unit = { _, _ -> }): Int =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val livros = dao.todos()
+            var novas = 0
+            livros.forEachIndexed { i, l ->
+                progresso(i, livros.size)
+                val atual = l.capaUrl
+                if (atual == null || !Http.imagemValida(atual)) {
+                    val capa = runCatching { api.buscarCapa(l) }.getOrNull()
+                    if (capa != null && capa != atual) {
+                        dao.definirCapa(l.isbn, capa)
+                        novas++
+                    } else if (atual != null && atual != https(atual)) {
+                        dao.definirCapa(l.isbn, https(atual))
+                    }
+                }
+            }
+            progresso(livros.size, livros.size)
+            novas
+        }
+
     // ---------- Leitura Coletiva ----------
 
     suspend fun definirLc(isbn: String, lc: Boolean, data: Long?, nome: String?, lembrete: Boolean) {

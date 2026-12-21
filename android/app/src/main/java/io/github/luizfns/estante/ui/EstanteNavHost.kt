@@ -104,6 +104,8 @@ fun EstanteNavHost(abrirLivro: String? = null, aoAbrirLivro: () -> Unit = {}) {
                     abrirLivro = { nav.navigate("livro/${Uri.encode(it)}") },
                     abrirScanner = { nav.irParaAba(Aba.SCANNER.rota) },
                     abrirPasta = { nav.navigate(rotaPasta(it)) },
+                    buscarPorNome = { nav.navigate("buscar") },
+                    novoLivro = { nav.navigate(rotaNovo(null, null)) },
                 )
             }
             composable(Aba.SCANNER.rota) {

@@ -76,6 +76,36 @@ class DetalheViewModel(private val repo: LivroRepository, estado: SavedStateHand
 
     fun tirarDaPasta(pastaId: Long) = viewModelScope.launch { repo.removerDaPasta(pastaId, listOf(isbn)) }
 
+    // ---------- capa ----------
+
+    private val _capas = MutableStateFlow<EstadoCapas>(EstadoCapas.Fechado)
+    val capas: StateFlow<EstadoCapas> = _capas.asStateFlow()
+
+    fun buscarCapas() {
+        _capas.value = EstadoCapas.Buscando
+        viewModelScope.launch {
+            _capas.value = try {
+                EstadoCapas.Pronto(repo.capasCandidatas(isbn))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                EstadoCapas.Erro
+            }
+        }
+    }
+
+    fun escolherCapa(url: String?) {
+        _capas.value = EstadoCapas.Fechado
+        viewModelScope.launch {
+            repo.definirCapa(isbn, url)
+            _mensagem.value = if (url == null) "Capa removida" else "Capa atualizada"
+        }
+    }
+
+    fun fecharCapas() {
+        _capas.value = EstadoCapas.Fechado
+    }
+
     private val _completando = MutableStateFlow(false)
     val completando: StateFlow<Boolean> = _completando.asStateFlow()
 

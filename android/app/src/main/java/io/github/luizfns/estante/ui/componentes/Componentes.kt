@@ -112,7 +112,7 @@ fun Capa(url: String?, titulo: String, modifier: Modifier = Modifier, sombra: Dp
             Box(Modifier.matchParentSize()) { semCapa() }
         } else {
             SubcomposeAsyncImage(
-                model = url,
+                model = io.github.luizfns.estante.data.https(url),
                 contentDescription = "Capa de $titulo",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),

@@ -67,6 +67,9 @@ interface LivroDao {
     @Query("SELECT * FROM livros WHERE lc = 1 AND lc_lembrete = 1 AND lc_data > :agora")
     suspend fun lembretesFuturos(agora: Long): List<Livro>
 
+    @Query("UPDATE livros SET capa_url = :capa WHERE isbn = :isbn")
+    suspend fun definirCapa(isbn: String, capa: String?)
+
     @Delete
     suspend fun remover(livro: Livro)
 }

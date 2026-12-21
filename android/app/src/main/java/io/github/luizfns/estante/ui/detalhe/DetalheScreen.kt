@@ -22,6 +22,12 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FormatQuote
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Folder
@@ -81,6 +87,8 @@ fun DetalheScreen(
     val ui by vm.ui.collectAsStateWithLifecycle()
     val statusMudou by vm.statusMudou.collectAsStateWithLifecycle()
     var configurarLc by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
+    val capas by vm.capas.collectAsStateWithLifecycle()
     val completando by vm.completando.collectAsStateWithLifecycle()
     val mensagem by vm.mensagem.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -123,13 +131,36 @@ fun DetalheScreen(
                     }
                     if (completando) {
                         CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
-                    } else {
-                        IconButton(onClick = vm::completarDados) {
-                            Icon(Icons.Filled.CloudDownload, "Completar dados pelas fontes")
-                        }
                     }
-                    IconButton(onClick = { confirmarRemocao = true }) {
-                        Icon(Icons.Filled.Delete, "Remover da estante")
+                    // ações menos usadas ficam no menu
+                    Box {
+                        IconButton(onClick = { menu = true }, enabled = ui is DetalheUi.Pronto) {
+                            Icon(Icons.Filled.MoreVert, "Mais opções")
+                        }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(
+                                text = { Text("Buscar capa") },
+                                leadingIcon = { Icon(Icons.Filled.Image, null) },
+                                onClick = { menu = false; vm.buscarCapas() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Completar dados pelas fontes") },
+                                leadingIcon = { Icon(Icons.Filled.CloudDownload, null) },
+                                enabled = !completando,
+                                onClick = { menu = false; vm.completarDados() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Compartilhar anotação") },
+                                leadingIcon = { Icon(Icons.Filled.FormatQuote, null) },
+                                onClick = { menu = false; compartilhar("NOTA") },
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("Remover da estante", color = MaterialTheme.colorScheme.error) },
+                                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                                onClick = { menu = false; confirmarRemocao = true },
+                            )
+                        }
                     }
                 },
             )
@@ -155,6 +186,17 @@ fun DetalheScreen(
     }
 
     val pronto = ui as? DetalheUi.Pronto
+    if (capas != EstadoCapas.Fechado && pronto != null) {
+        DialogoCapas(
+            titulo = pronto.livro.titulo,
+            atual = pronto.livro.capaUrl,
+            estado = capas,
+            aoEscolher = { vm.escolherCapa(it) },
+            aoRemover = { vm.escolherCapa(null) },
+            aoTentarDeNovo = vm::buscarCapas,
+            aoFechar = vm::fecharCapas,
+        )
+    }
     if (configurarLc && pronto != null) {
         DialogoLc(
             livro = pronto.livro,
@@ -218,7 +260,26 @@ private fun Conteudo(
             .padding(horizontal = 16.dp),
     ) {
         Row {
-            Capa(livro.capaUrl, livro.titulo, Modifier.size(width = 120.dp, height = 180.dp), sombra = 8.dp)
+            // tocar na capa abre a escolha de capa
+            Box {
+                Capa(
+                    livro.capaUrl, livro.titulo,
+                    Modifier
+                        .size(width = 120.dp, height = 180.dp)
+                        .clickable(onClickLabel = "Buscar capa") { vm.buscarCapas() },
+                    sombra = 8.dp,
+                )
+                Icon(
+                    Icons.Filled.Image, null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                        .size(26.dp)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape)
+                        .padding(5.dp),
+                )
+            }
             Spacer(Modifier.width(16.dp))
             Column {
                 Text(livro.titulo, style = MaterialTheme.typography.headlineSmall)

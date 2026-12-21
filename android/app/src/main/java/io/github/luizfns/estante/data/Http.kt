@@ -40,6 +40,24 @@ internal object Http {
         }
     }
 
+    /**
+     * true se a URL entrega uma imagem de capa de verdade: resposta 200, tipo
+     * imagem (content-type image) e pelo menos 50×70 px. Descarta o GIF de 1 px e as miniaturas de
+     * "sem imagem" que algumas bases devolvem no lugar da capa.
+     */
+    fun imagemValida(url: String): Boolean = runCatching {
+        val con = abrir(https(url)).apply { instanceFollowRedirects = true }
+        try {
+            if (con.responseCode != 200) return@runCatching false
+            if (con.contentType?.startsWith("image/") != true) return@runCatching false
+            val opcoes = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            con.inputStream.use { android.graphics.BitmapFactory.decodeStream(it, null, opcoes) }
+            opcoes.outWidth >= 50 && opcoes.outHeight >= 70
+        } finally {
+            con.disconnect()
+        }
+    }.getOrDefault(false)
+
     fun codificar(texto: String): String = URLEncoder.encode(texto, "UTF-8")
 }
 
@@ -56,6 +74,13 @@ internal fun JSONArray.nomes(): List<String> =
 internal fun parametroChaveGoogle(chave: String?): String =
     chave?.trim()?.takeIf(String::isNotEmpty)?.let { "&key=${Http.codificar(it)}" } ?: ""
 
+/**
+ * O Android bloqueia http sem criptografia: toda URL de capa passa para https.
+ * Tira também o "edge=curl" (canto dobrado) das miniaturas do Google Books.
+ */
+fun https(url: String): String =
+    url.trim().replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://").replace("&edge=curl", "")
+
 /** Miniatura do Google Books em https, ou null. */
 internal fun JSONObject.capaGoogle(): String? =
-    optJSONObject("imageLinks")?.texto("thumbnail")?.replace("http://", "https://")
+    optJSONObject("imageLinks")?.let { it.texto("thumbnail") ?: it.texto("smallThumbnail") }?.let(::https)

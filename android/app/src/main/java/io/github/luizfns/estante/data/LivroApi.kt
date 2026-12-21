@@ -51,7 +51,8 @@ class LivroApi(
         if (respostas.all { it.isFailure }) {
             throw IOException("Sem conexão com as bases de livros", respostas.first().exceptionOrNull())
         }
-        val d = mesclar(respostas.mapNotNull { it.getOrNull() })
+        val dados = respostas.mapNotNull { it.getOrNull() }
+        val d = mesclar(dados)
         val titulo = d.titulo ?: return@withContext null
         Livro(
             isbn = isbn,
@@ -61,7 +62,9 @@ class LivroApi(
             ano = d.ano,
             paginas = d.paginas,
             generos = d.generos,
-            capaUrl = d.capaUrl ?: buscaCapa.buscar(isbn, titulo, d.autor ?: ""),
+            // a primeira capa das fontes que for uma imagem de verdade; senão, a busca de capa separada
+            capaUrl = dados.mapNotNull { it.capaUrl }.map(::https).distinct().firstOrNull(Http::imagemValida)
+                ?: buscaCapa.buscar(isbn, titulo, d.autor ?: ""),
             sinopse = d.sinopse,
         )
     }
@@ -142,6 +145,10 @@ class LivroApi(
     /** Só a etapa de capa, para livros já cadastrados. */
     suspend fun buscarCapa(livro: Livro): String? = buscaCapa.buscar(livro.isbn, livro.titulo, livro.autor)
 
+    /** Opções de capa para o usuário escolher. */
+    suspend fun capasCandidatas(livro: Livro): List<String> =
+        buscaCapa.candidatas(livro.isbn, livro.titulo, livro.autor)
+
     private fun consultar(fonte: Fonte, isbn: String): DadosLivro? = when (fonte) {
         Fonte.OPEN_LIBRARY -> openLibrary(isbn)
         Fonte.OPEN_LIBRARY_BUSCA -> openLibraryBusca(isbn)
@@ -162,7 +169,7 @@ class LivroApi(
             ano = o.optInt("year").takeIf { it > 0 },
             paginas = o.optInt("page_count").takeIf { it > 0 },
             generos = o.optJSONArray("subjects")?.strings().orEmpty(),
-            capaUrl = o.texto("cover_url"),
+            capaUrl = o.texto("cover_url")?.let(::https),
             sinopse = o.texto("synopsis")?.trim(),
         )
     }

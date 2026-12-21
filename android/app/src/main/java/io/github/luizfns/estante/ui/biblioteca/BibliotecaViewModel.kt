@@ -257,6 +257,33 @@ class BibliotecaViewModel(private val repo: LivroRepository) : ViewModel() {
         }.getOrElse { "Não foi possível criar as pastas" }
     }
 
+    // ---------- capas ----------
+
+    private val _progressoCapas = MutableStateFlow<String?>(null)
+    /** Texto de progresso enquanto busca capas ("12/40"), ou null quando parado. */
+    val progressoCapas: StateFlow<String?> = _progressoCapas.asStateFlow()
+
+    fun buscarCapasFaltando() {
+        if (_progressoCapas.value != null) return
+        _progressoCapas.value = "…"
+        viewModelScope.launch {
+            _mensagem.value = try {
+                val n = repo.buscarCapasFaltando { feito, total -> _progressoCapas.value = "$feito/$total" }
+                when (n) {
+                    0 -> "Nenhuma capa nova encontrada"
+                    1 -> "1 capa encontrada"
+                    else -> "$n capas encontradas"
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                "Não foi possível buscar as capas"
+            } finally {
+                _progressoCapas.value = null
+            }
+        }
+    }
+
     // ---------- arquivo ----------
 
     fun exportar(escrever: (String) -> Unit) = viewModelScope.launch {

@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
@@ -39,7 +38,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -95,6 +93,23 @@ import io.github.luizfns.estante.ui.componentes.DialogoNomePasta
 import io.github.luizfns.estante.ui.componentes.DialogoPastas
 import io.github.luizfns.estante.ui.componentes.quantidade
 import java.time.LocalDate
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +118,8 @@ fun BibliotecaScreen(
     abrirLivro: (String) -> Unit,
     abrirScanner: () -> Unit,
     abrirPasta: (Grupo) -> Unit,
+    buscarPorNome: () -> Unit,
+    novoLivro: () -> Unit,
 ) {
     val ui by vm.ui.collectAsStateWithLifecycle()
     val filtros by vm.filtros.collectAsStateWithLifecycle()
@@ -113,7 +130,10 @@ fun BibliotecaScreen(
     val snackbar = remember { SnackbarHostState() }
     val ctx = LocalContext.current
     var menu by remember { mutableStateOf(false) }
-    var menuOrdem by remember { mutableStateOf(false) }
+    var submenu by remember { mutableStateOf(Submenu.PRINCIPAL) }
+    var menuAdicionar by remember { mutableStateOf(false) }
+    var filtrosAbertos by rememberSaveable { mutableStateOf(false) }
+    val progressoCapas by vm.progressoCapas.collectAsStateWithLifecycle()
     var novaPasta by rememberSaveable { mutableStateOf(false) }
     var escolherPastas by rememberSaveable { mutableStateOf(false) }
     val pastasSel by vm.pastasSelecionadas.collectAsStateWithLifecycle()
@@ -193,52 +213,72 @@ fun BibliotecaScreen(
                     subtitulo = if (ui.total == 0) null else
                         "${quantidade(ui.total)} · ${ui.contagem[StatusLeitura.LIDO] ?: 0} lidos · ${ui.pastas.size} pasta(s)",
                     actions = {
-                        if (visao == Visao.LIVROS) {
-                            Box {
-                                IconButton(onClick = { menuOrdem = true }) {
-                                    Icon(Icons.AutoMirrored.Filled.Sort, "Ordenar")
-                                }
-                                DropdownMenu(expanded = menuOrdem, onDismissRequest = { menuOrdem = false }) {
-                                    Ordem.entries.forEach { o ->
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(o.rotulo, fontWeight = if (o == filtros.ordem) FontWeight.Bold else null)
-                                            },
-                                            onClick = { vm.ordenar(o); menuOrdem = false },
-                                        )
-                                    }
-                                }
+                        progressoCapas?.let { p ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(p, style = MaterialTheme.typography.labelMedium)
                             }
                         }
                         Box {
-                            IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Mais opções") }
+                            IconButton(onClick = { submenu = Submenu.PRINCIPAL; menu = true }) {
+                                Icon(Icons.Filled.MoreVert, "Mais opções")
+                            }
                             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Nova pasta") },
-                                    leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
-                                    onClick = { menu = false; novaPasta = true },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Criar pastas por gênero") },
-                                    leadingIcon = { Icon(Icons.Filled.AutoAwesome, null) },
-                                    onClick = { menu = false; vm.criarPastasPorGenero() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Exportar JSON") },
-                                    leadingIcon = { Icon(Icons.Filled.FileUpload, null) },
-                                    onClick = {
-                                        menu = false
-                                        exportar.launch("estante-${LocalDate.now()}.json")
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Importar JSON") },
-                                    leadingIcon = { Icon(Icons.Filled.FileDownload, null) },
-                                    onClick = {
-                                        menu = false
-                                        importar.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-                                    },
-                                )
+                                when (submenu) {
+                                    Submenu.PRINCIPAL -> {
+                                        DropdownMenuItem(
+                                            text = { Text("Buscar capas que faltam") },
+                                            leadingIcon = { Icon(Icons.Filled.Image, null) },
+                                            enabled = progressoCapas == null && ui.total > 0,
+                                            onClick = { menu = false; vm.buscarCapasFaltando() },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Organizar pastas") },
+                                            leadingIcon = { Icon(Icons.Filled.Folder, null) },
+                                            trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                            onClick = { submenu = Submenu.ORGANIZAR },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Backup") },
+                                            leadingIcon = { Icon(Icons.Filled.Backup, null) },
+                                            trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                                            onClick = { submenu = Submenu.BACKUP },
+                                        )
+                                    }
+                                    Submenu.ORGANIZAR -> {
+                                        VoltarSubmenu("Organizar pastas") { submenu = Submenu.PRINCIPAL }
+                                        DropdownMenuItem(
+                                            text = { Text("Nova pasta") },
+                                            leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
+                                            onClick = { menu = false; novaPasta = true },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Criar pastas por gênero") },
+                                            leadingIcon = { Icon(Icons.Filled.AutoAwesome, null) },
+                                            onClick = { menu = false; vm.criarPastasPorGenero() },
+                                        )
+                                    }
+                                    Submenu.BACKUP -> {
+                                        VoltarSubmenu("Backup") { submenu = Submenu.PRINCIPAL }
+                                        DropdownMenuItem(
+                                            text = { Text("Exportar JSON") },
+                                            leadingIcon = { Icon(Icons.Filled.FileUpload, null) },
+                                            onClick = {
+                                                menu = false
+                                                exportar.launch("estante-${LocalDate.now()}.json")
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Importar JSON") },
+                                            leadingIcon = { Icon(Icons.Filled.FileDownload, null) },
+                                            onClick = {
+                                                menu = false
+                                                importar.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     },
@@ -264,12 +304,40 @@ fun BibliotecaScreen(
             }
         },
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (!selecionando && !selecionandoPastas && visao == Visao.LIVROS && ui.total > 0) {
+                Box {
+                    ExtendedFloatingActionButton(
+                        onClick = { menuAdicionar = true },
+                        icon = { Icon(Icons.Filled.Add, null) },
+                        text = { Text("Adicionar") },
+                    )
+                    DropdownMenu(expanded = menuAdicionar, onDismissRequest = { menuAdicionar = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Escanear código") },
+                            leadingIcon = { Icon(Icons.Filled.QrCodeScanner, null) },
+                            onClick = { menuAdicionar = false; abrirScanner() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Buscar por nome") },
+                            leadingIcon = { Icon(Icons.Filled.Search, null) },
+                            onClick = { menuAdicionar = false; buscarPorNome() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Cadastrar à mão") },
+                            leadingIcon = { Icon(Icons.Filled.EditNote, null) },
+                            onClick = { menuAdicionar = false; novoLivro() },
+                        )
+                    }
+                }
+            }
+        },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             when {
                 ui.carregando -> Unit
                 ui.total == 0 -> EstanteVazia(abrirScanner)
-                visao == Visao.LIVROS -> Livros(ui, filtros, selecionados, vm, abrirLivro)
+                visao == Visao.LIVROS -> Livros(ui, filtros, selecionados, vm, abrirLivro) { filtrosAbertos = true }
                 else -> Pastas(
                     ui = ui,
                     agrupamento = agrupamento,
@@ -284,6 +352,9 @@ fun BibliotecaScreen(
         }
     }
 
+    if (filtrosAbertos) {
+        PainelFiltros(ui, filtros, vm) { filtrosAbertos = false }
+    }
     if (novaPasta) {
         DialogoNomePasta(
             titulo = "Nova pasta",
@@ -372,11 +443,35 @@ private fun Livros(
     selecionados: Set<String>,
     vm: BibliotecaViewModel,
     abrirLivro: (String) -> Unit,
+    abrirFiltros: () -> Unit,
 ) {
+    val extras = listOfNotNull(
+        filtros.status?.takeIf { it !in RAPIDOS }?.let { it.rotulo to { vm.filtrarStatus(null) } },
+        filtros.genero?.let { it to { vm.filtrarGenero(null) } },
+        if (filtros.apenasLc) "Leitura coletiva" to vm::alternarLc else null,
+    )
     LazyRow(
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        item {
+            val n = extras.size + if (filtros.ordem != Ordem.RECENTES) 1 else 0
+            FilterChip(
+                selected = n > 0,
+                onClick = abrirFiltros,
+                leadingIcon = { Icon(Icons.Filled.Tune, null, Modifier.size(18.dp)) },
+                label = { Text(if (n > 0) "Filtros ($n)" else "Filtros") },
+            )
+        }
+        items(extras, key = { "x" + it.first }) { (rotulo, remover) ->
+            InputChip(
+                selected = true,
+                onClick = remover,
+                label = { Text(rotulo) },
+                trailingIcon = { Icon(Icons.Filled.Close, "Remover filtro", Modifier.size(16.dp)) },
+            )
+        }
         item {
             FilterChip(
                 selected = filtros.status == null,
@@ -384,48 +479,12 @@ private fun Livros(
                 label = { Text("Todos (${ui.total})") },
             )
         }
-        items(StatusLeitura.entries) { s ->
+        items(RAPIDOS) { st ->
             FilterChip(
-                selected = filtros.status == s,
-                onClick = { vm.filtrarStatus(if (filtros.status == s) null else s) },
-                label = { Text("${s.rotulo} (${ui.contagem[s] ?: 0})") },
+                selected = filtros.status == st,
+                onClick = { vm.filtrarStatus(if (filtros.status == st) null else st) },
+                label = { Text("${st.rotulo} (${ui.contagem[st] ?: 0})") },
             )
-        }
-        if (ui.totalLc > 0) {
-            item {
-                FilterChip(
-                    selected = filtros.apenasLc,
-                    onClick = vm::alternarLc,
-                    label = { Text("LC (${ui.totalLc})") },
-                )
-            }
-        }
-    }
-    if (ui.generos.isNotEmpty()) {
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            item {
-                Icon(
-                    Icons.Filled.Sell, "Gêneros",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-            items(ui.generos, key = { it.first }) { (g, n) ->
-                val ativo = filtros.genero != null && filtros.genero.equals(g, ignoreCase = true)
-                FilterChip(
-                    selected = ativo,
-                    onClick = { vm.filtrarGenero(if (ativo) null else g) },
-                    label = { Text("$g ($n)") },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                    ),
-                )
-            }
         }
     }
 
@@ -448,20 +507,10 @@ private fun Livros(
     }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 112.dp),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (selecionados.isEmpty() && ui.livros.size > 1) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(
-                    "Dica: toque e segure um livro para selecionar vários (pastas, status ou remover).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
-        }
         items(ui.livros, key = { it.isbn }) { livro ->
             val selecionando = selecionados.isNotEmpty()
             CartaoLivro(
@@ -610,4 +659,91 @@ private fun EstanteVazia(abrirScanner: () -> Unit) {
             Text("Escanear livro")
         }
     }
+}
+
+private enum class Submenu { PRINCIPAL, ORGANIZAR, BACKUP }
+
+/** Status com atalho direto na tela; os outros ficam no painel de filtros. */
+private val RAPIDOS = listOf(StatusLeitura.LENDO, StatusLeitura.QUERO_LER, StatusLeitura.LIDO)
+
+@Composable
+private fun VoltarSubmenu(titulo: String, aoVoltar: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(titulo, fontWeight = FontWeight.Bold) },
+        leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") },
+        onClick = aoVoltar,
+    )
+    HorizontalDivider()
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun PainelFiltros(ui: BibliotecaUi, filtros: Filtros, vm: BibliotecaViewModel, aoFechar: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = aoFechar, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Filtros", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                TextButton(onClick = vm::limparFiltros) { Text("Limpar") }
+            }
+            SecaoFiltro("Ordenar por")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Ordem.entries.forEach { o ->
+                    FilterChip(selected = filtros.ordem == o, onClick = { vm.ordenar(o) }, label = { Text(o.rotulo) })
+                }
+            }
+            SecaoFiltro("Status")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusLeitura.entries.forEach { st ->
+                    FilterChip(
+                        selected = filtros.status == st,
+                        onClick = { vm.filtrarStatus(if (filtros.status == st) null else st) },
+                        label = { Text("${st.rotulo} (${ui.contagem[st] ?: 0})") },
+                    )
+                }
+            }
+            if (ui.totalLc > 0) {
+                SecaoFiltro("Leitura coletiva")
+                FilterChip(
+                    selected = filtros.apenasLc,
+                    onClick = vm::alternarLc,
+                    label = { Text("Só livros com LC (${ui.totalLc})") },
+                )
+            }
+            if (ui.generos.isNotEmpty()) {
+                SecaoFiltro("Gênero")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ui.generos.forEach { (g, n) ->
+                        val ativo = filtros.genero.equals(g, ignoreCase = true)
+                        FilterChip(
+                            selected = ativo,
+                            onClick = { vm.filtrarGenero(if (ativo) null else g) },
+                            label = { Text("$g ($n)") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                            ),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Button(onClick = aoFechar, modifier = Modifier.fillMaxWidth()) { Text("Ver ${quantidade(ui.livros.size)}") }
+        }
+    }
+}
+
+@Composable
+private fun SecaoFiltro(titulo: String) {
+    Text(
+        titulo,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }

@@ -62,8 +62,21 @@ class ScannerViewModel(
     /** Chamado pela câmera (várias vezes por segundo). Devolve true se a leitura foi aceita. */
     fun aoLer(isbn: String): Boolean {
         if (_estado.value != EstadoScanner.Aguardando || isbn == ignorado) return false
+        // A câmera lê o mesmo código muitas vezes. Livro que já está na lista de
+        // escaneados recentes é ignorado em silêncio (só erro de conexão tenta de novo).
+        if (jaEscaneado(isbn)) {
+            ignorado = isbn
+            return false
+        }
         buscar(isbn)
         return true
+    }
+
+    private fun jaEscaneado(isbn: String): Boolean = jaEscaneado(isbn, _recentes.value)
+
+    companion object {
+        fun jaEscaneado(isbn: String, recentes: List<Escaneado>): Boolean =
+            recentes.any { it.isbn == isbn && it.resultado != Resultado.ERRO }
     }
 
     /** A câmera deixou de ver qualquer código: o último livro pode ser lido de novo. */
