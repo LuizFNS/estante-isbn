@@ -54,6 +54,8 @@ data class ConfigImagem(
     val formato: Formato = Formato.STORY,
     /** Frase do status ("Terminei de ler") ou o trecho da anotação. */
     val texto: String = "",
+    /** Avaliação escrita (modo Status): fica logo abaixo das estrelas. */
+    val avaliacao: String = "",
     val mostrarCapa: Boolean = true,
     val mostrarEstrelas: Boolean = true,
     val mostrarAutor: Boolean = true,
@@ -122,10 +124,22 @@ object GeradorImagem {
                 }
                 if (c.mostrarEstrelas && livro.avaliacao != null) {
                     y += 24f
-                    desenharTexto(
+                    y += desenharTexto(
                         cv, "★".repeat(livro.avaliacao) + "☆".repeat(5 - livro.avaliacao),
                         interno.left, y, largura, sans(64f, 0xFFF2A900.toInt()), 1,
                     )
+                }
+                // avaliação escrita, sempre abaixo das estrelas
+                val avaliacao = c.avaliacao.trim()
+                if (avaliacao.isNotEmpty()) {
+                    y += if (compacto) 20f else 32f
+                    val resto = interno.bottom - y - 40f
+                    if (resto > 60f) {
+                        desenharAjustado(
+                            cv, "“$avaliacao”", interno.left, y, largura,
+                            serif(if (compacto) 40f else 48f, corTexto, Typeface.ITALIC), if (compacto) 3 else 5, resto,
+                        )
+                    }
                 }
             }
             ModoImagem.NOTA -> {

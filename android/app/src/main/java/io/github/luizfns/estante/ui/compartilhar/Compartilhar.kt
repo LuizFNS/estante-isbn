@@ -306,6 +306,16 @@ fun CompartilharScreen(vm: CompartilharViewModel, voltar: () -> Unit) {
                 minLines = if (config.modo == ModoImagem.NOTA) 3 else 1,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (config.modo == ModoImagem.STATUS) {
+                OutlinedTextField(
+                    value = config.avaliacao,
+                    onValueChange = { t -> vm.mudar { it.copy(avaliacao = t) } },
+                    label = { Text("Sua avaliação") },
+                    supportingText = { Text("Aparece logo abaixo das estrelas") },
+                    minLines = 2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),

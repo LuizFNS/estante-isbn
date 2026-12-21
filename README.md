@@ -89,7 +89,8 @@ desconhecidas). Requer Android 8.0 ou superior.
   post 1:1) com a mudança de status ("Terminei de ler", com as estrelas) ou um
   trecho das anotações. Fundos Cerejeira (com pétalas), Pêssego, Natureza,
   Instagram, Papel, Noite ou a capa desfocada; a frase é editável, e capa,
-  autor e estrelas podem ser escondidos. Ao mudar o status, o app oferece
+  autor e estrelas podem ser escondidos. No modo Status, a sua avaliação
+  escrita aparece logo abaixo das estrelas. Ao mudar o status, o app oferece
   compartilhar. Dá para enviar direto ou salvar em Imagens/Estante ISBN.
 - **Estatísticas**: total, lidos no ano, páginas lidas, nota média, livros lidos
   por mês, autores e gêneros mais presentes.
