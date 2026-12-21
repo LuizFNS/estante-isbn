@@ -1,0 +1,16 @@
+[
+    {
+        "isbn": "9788533608818",
+        "titulo": "O Hobbit",
+        "autor": "J.R.R. Tolkien",
+        "generos": [
+            "fantasia", "literatura infanto-juvenil"
+        ]
+    },
+    {
+        "isbn": "9788503009492",
+        "titulo": "To Kill a Mockingbird",
+        "autor": "Harper Lee",
+        "generos": ["ficção jurídica","Bildungsroman"]
+    }
+]

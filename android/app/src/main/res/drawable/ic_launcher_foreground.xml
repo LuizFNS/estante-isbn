@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Livro aberto com barras de código: 108dp, conteúdo dentro da zona segura de 66dp -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFF4E6"
+        android:pathData="M30,38 C38,34 46,34 53,38 L53,74 C46,70 38,70 30,74 Z" />
+    <path
+        android:fillColor="#FFFFF4E6"
+        android:pathData="M55,38 C62,34 70,34 78,38 L78,74 C70,70 62,70 55,74 Z" />
+    <path android:fillColor="#FF6B3F1F" android:pathData="M60,44h2v18h-2z" />
+    <path android:fillColor="#FF6B3F1F" android:pathData="M63.5,44h1v18h-1z" />
+    <path android:fillColor="#FF6B3F1F" android:pathData="M66,44h2.5v18h-2.5z" />
+    <path android:fillColor="#FF6B3F1F" android:pathData="M70,44h1v18h-1z" />
+    <path android:fillColor="#FF6B3F1F" android:pathData="M72.5,44h1.5v18h-1.5z" />
+    <path android:fillColor="#FFD9A066" android:pathData="M35,45h13v2h-13z" />
+    <path android:fillColor="#FFD9A066" android:pathData="M35,51h13v2h-13z" />
+    <path android:fillColor="#FFD9A066" android:pathData="M35,57h9v2h-9z" />
+</vector>

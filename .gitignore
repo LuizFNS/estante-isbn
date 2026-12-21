@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Banco local e exportações (dados pessoais)
+desktop/biblioteca.db
+*.db-journal
+
+# IDEs
+.vscode/
+.idea/

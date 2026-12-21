@@ -1,0 +1,192 @@
+# Estante ISBN
+
+Leia o código de barras de um livro e ele vai para a sua estante: título, autor,
+editora, ano, páginas, gêneros e capa são buscados automaticamente pelo ISBN.
+Depois você marca o que já leu, o que está lendo e o que quer ler, dá notas,
+escreve anotações e acompanha suas estatísticas de leitura.
+
+O projeto tem duas partes que usam o mesmo formato de dados:
+
+| Parte | O que é | Banco |
+|---|---|---|
+| [`android/`](android/) | App Android (Kotlin + Jetpack Compose) | SQLite via Room |
+| [`desktop/`](desktop/) | Scanner pela webcam + gerenciador de linha de comando (Python) | SQLite (`biblioteca.db`) |
+
+A biblioteca pode ser levada de um para o outro com **Exportar/Importar JSON**.
+
+---
+
+## App Android
+
+### Instalar
+
+Baixe o `estante-isbn-vX.Y.Z.apk` na [página de releases](../../releases/latest)
+e abra no celular (é preciso permitir a instalação de apps de fontes
+desconhecidas). Requer Android 8.0 ou superior.
+
+> O APK das releases é assinado com a chave de debug gerada no CI. Para atualizar
+> de uma versão para outra pode ser necessário desinstalar a anterior antes; use
+> **Exportar JSON** para guardar a estante e **Importar JSON** depois.
+
+### Funcionalidades
+
+- **Escanear**: aponte a câmera para o código de barras do livro. O ISBN só é
+  aceito depois de ser lido em 3 quadros seguidos e de passar na verificação do
+  dígito verificador, o que evita leituras erradas (e ignora códigos de barras
+  de produtos que não são livros). Há lanterna e opção de digitar o ISBN.
+- **Busca automática**: primeiro no banco local; se o livro for novo, na
+  [Open Library](https://openlibrary.org/developers/api), com o
+  [Google Books](https://developers.google.com/books) completando o que faltar
+  (útil para edições brasileiras). Se nenhuma base conhecer o ISBN, dá para
+  adicionar com título e autor digitados.
+- **Estante**: grade de capas com busca (título, autor, gênero ou ISBN, sem
+  diferenciar acentos), filtro por status e ordenação.
+- **Detalhes do livro**: status (Quero ler / Lendo / Lido), avaliação de 1 a 5
+  estrelas, anotações, datas de inclusão e de leitura, remoção.
+- **Estatísticas**: total, lidos no ano, páginas lidas, nota média, livros lidos
+  por mês, autores e gêneros mais presentes.
+- **Exportar/Importar JSON**: backup da estante e troca com o scanner desktop.
+  A importação também aceita o antigo `barcodes.json`.
+- Tema claro/escuro, com as cores do sistema no Android 12+.
+
+### Tecnologias
+
+Kotlin, Jetpack Compose (Material 3), Navigation Compose, Room (SQLite),
+CameraX, ML Kit Barcode Scanning (funciona offline), Coil para as capas.
+
+### Compilar
+
+Abra a pasta `android/` no Android Studio, ou pela linha de comando (JDK 17 e
+Android SDK instalados):
+
+```bash
+cd android
+./gradlew assembleDebug        # gera app/build/outputs/apk/debug/app-debug.apk
+./gradlew testDebugUnitTest    # testes unitários
+```
+
+### Estrutura
+
+```
+android/app/src/main/java/io/github/luizfns/estante/
+├── data/            Livro (entidade), LivroDao, EstanteDatabase, LivroApi,
+│                    LivroRepository, ExportacaoJson
+├── ui/biblioteca/   estante com busca, filtros e exportação
+├── ui/scanner/      câmera, AnalisadorIsbn (ML Kit) e painel de resultado
+├── ui/detalhe/      status, avaliação e anotações
+├── ui/estatisticas/ números e gráficos
+└── util/Isbn.kt     validação e conversão ISBN-10 → ISBN-13
+```
+
+---
+
+## Scanner desktop (Python)
+
+É a versão original do projeto: lê o ISBN pela webcam com OpenCV + pyzbar e
+mostra capa, título, autor e gênero sobre a imagem. Os livros agora ficam em um
+banco **SQLite** (`desktop/biblioteca.db`) em vez do `barcodes.json`.
+
+### Instalar
+
+```bash
+cd desktop
+pip install -r requirements.txt
+```
+
+No Windows o `pyzbar` já traz a DLL do ZBar. No Linux instale `libzbar0`
+(`sudo apt install libzbar0`) e no macOS `brew install zbar`.
+
+### Usar o scanner
+
+```bash
+python scanner_isbn.py                 # livros novos entram como "Lido"
+python scanner_isbn.py --status QUERO_LER --camera 1
+```
+
+Teclas: `q` sai; `1`, `2` e `3` mudam o status do último livro lido para
+Quero ler, Lendo e Lido.
+
+### Gerenciar pela linha de comando
+
+```bash
+python biblioteca.py importar exemplos/barcodes.json   # traz o JSON antigo
+python biblioteca.py listar
+python biblioteca.py listar --status LENDO
+python biblioteca.py buscar tolkien
+python biblioteca.py adicionar 9788535914849 --status QUERO_LER
+python biblioteca.py status 9788535914849 LIDO
+python biblioteca.py avaliar 9788535914849 5
+python biblioteca.py notas 9788535914849 "Releitura em 2026"
+python biblioteca.py stats
+python biblioteca.py exportar minha_estante.json       # para importar no Android
+python biblioteca.py remover 9788535914849
+```
+
+### Testes
+
+```bash
+cd desktop
+python -m unittest discover -s tests -v
+```
+
+---
+
+## Banco de dados
+
+As duas partes usam a mesma tabela `livros`:
+
+| Coluna | Tipo | Observação |
+|---|---|---|
+| `isbn` | TEXT | chave primária, sempre ISBN-13 |
+| `titulo`, `autor` | TEXT | obrigatórios |
+| `editora`, `ano`, `paginas` | TEXT / INTEGER | opcionais |
+| `generos` | TEXT | lista JSON, até 5 itens |
+| `capa_url` | TEXT | URL da capa |
+| `status` | TEXT | `QUERO_LER`, `LENDO` ou `LIDO` |
+| `avaliacao` | INTEGER | 1 a 5, opcional |
+| `notas` | TEXT | anotações livres |
+| `adicionado_em`, `lido_em` | data | texto ISO 8601 no desktop, milissegundos no Android |
+
+### Formato de exportação
+
+```json
+{
+  "versao": 1,
+  "exportado_em": "2026-12-21T13:00:00Z",
+  "livros": [
+    {
+      "isbn": "9788533608818",
+      "titulo": "O Hobbit",
+      "autor": "J.R.R. Tolkien",
+      "editora": null,
+      "ano": null,
+      "paginas": null,
+      "generos": ["fantasia", "literatura infanto-juvenil"],
+      "capa_url": null,
+      "status": "LIDO",
+      "avaliacao": 5,
+      "notas": null,
+      "adicionado_em": "2026-12-21T13:00:00Z",
+      "lido_em": "2026-12-21T13:00:00Z"
+    }
+  ]
+}
+```
+
+Ao importar, livros cujo ISBN já está na estante são mantidos como estão.
+
+---
+
+## Releases
+
+Cada push em `main` roda os testes e gera o APK como artefato do GitHub Actions.
+Uma tag `vX.Y.Z` publica uma release com o APK anexado:
+
+```bash
+git tag v1.0.0 && git push origin v1.0.0
+```
+
+## Créditos
+
+Dados dos livros: [Open Library](https://openlibrary.org) (Internet Archive) e
+[Google Books](https://books.google.com).
