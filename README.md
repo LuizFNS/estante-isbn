@@ -33,20 +33,44 @@ desconhecidas). Requer Android 8.0 ou superior.
   aceito depois de ser lido em 3 quadros seguidos e de passar na verificação do
   dígito verificador, o que evita leituras erradas (e ignora códigos de barras
   de produtos que não são livros). Há lanterna e opção de digitar o ISBN.
-- **Busca automática**: primeiro no banco local; se o livro for novo, na
-  [Open Library](https://openlibrary.org/developers/api), com o
-  [Google Books](https://developers.google.com/books) completando o que faltar
-  (útil para edições brasileiras). Se nenhuma base conhecer o ISBN, dá para
-  adicionar com título e autor digitados.
+- **Busca automática em várias bases**: primeiro no banco local; se o livro
+  for novo, as fontes ativas são consultadas ao mesmo tempo e os dados se
+  completam (cada campo vem da primeira fonte que o tiver). Veja
+  [Fontes de consulta](#fontes-de-consulta). Se nenhuma base conhecer o ISBN,
+  dá para adicionar com título e autor digitados.
 - **Estante**: grade de capas com busca (título, autor, gênero ou ISBN, sem
   diferenciar acentos), filtro por status e ordenação.
-- **Detalhes do livro**: status (Quero ler / Lendo / Lido), avaliação de 1 a 5
-  estrelas, anotações, datas de inclusão e de leitura, remoção.
+- **Detalhes do livro**: sinopse, status (Quero ler / Lendo / Lido), avaliação
+  de 1 a 5 estrelas, anotações, datas de inclusão e de leitura, remoção. O botão
+  de nuvem consulta as fontes de novo e preenche o que estiver faltando (capa,
+  sinopse, páginas…) sem mexer em status, nota ou anotações.
 - **Estatísticas**: total, lidos no ano, páginas lidas, nota média, livros lidos
   por mês, autores e gêneros mais presentes.
 - **Exportar/Importar JSON**: backup da estante e troca com o scanner desktop.
   A importação também aceita o antigo `barcodes.json`.
+- **Ajustes**:
+  - **Atualizações**: procura a última release deste repositório, mostra as
+    novidades, baixa o APK e abre o instalador do Android. Pode procurar
+    sozinho ao abrir o app; quando há versão nova, a aba Ajustes ganha um aviso.
+    Na primeira vez o Android pede para permitir que o app instale atualizações.
+  - **Fontes de consulta**: liga e desliga cada base de dados.
 - Tema claro/escuro, com as cores do sistema no Android 12+.
+
+### Fontes de consulta
+
+Nenhuma exige chave de API. App e desktop usam as mesmas:
+
+| Fonte | O que traz |
+|---|---|
+| [Open Library](https://openlibrary.org/developers/api) | dados da edição |
+| Open Library Busca | dados da obra: gêneros, capa, ano da primeira edição |
+| [Google Books](https://developers.google.com/books) | sinopse, páginas, categorias |
+| [BrasilAPI](https://brasilapi.com.br/docs#tag/ISBN) | CBL e Mercado Editorial: título, editora, páginas e sinopse de edições brasileiras |
+| Capas Open Library | capa pelo ISBN, quando as outras não têm |
+
+A ordem de prioridade é a da tabela; em ISBNs brasileiros (978-85 e 978-65) a
+BrasilAPI passa para o topo. Os gêneros de todas as fontes são somados (até 5,
+sem repetição).
 
 ### Tecnologias
 
@@ -131,8 +155,11 @@ python biblioteca.py avaliar 9788535914849 5
 python biblioteca.py notas 9788535914849 "Releitura em 2026"
 python biblioteca.py stats
 python biblioteca.py exportar minha_estante.json       # para importar no Android
+python biblioteca.py completar                         # preenche sinopse, capa etc. que faltam
 python biblioteca.py remover 9788535914849
 ```
+
+Bancos criados na versão 1.0 ganham a coluna `sinopse` automaticamente ao abrir.
 
 ### Testes
 
@@ -154,6 +181,7 @@ As duas partes usam a mesma tabela `livros`:
 | `editora`, `ano`, `paginas` | TEXT / INTEGER | opcionais |
 | `generos` | TEXT | lista JSON, até 5 itens |
 | `capa_url` | TEXT | URL da capa |
+| `sinopse` | TEXT | desde a v1.1 |
 | `status` | TEXT | `QUERO_LER`, `LENDO` ou `LIDO` |
 | `avaliacao` | INTEGER | 1 a 5, opcional |
 | `notas` | TEXT | anotações livres |
@@ -175,6 +203,7 @@ As duas partes usam a mesma tabela `livros`:
       "paginas": null,
       "generos": ["fantasia", "literatura infanto-juvenil"],
       "capa_url": null,
+      "sinopse": null,
       "status": "LIDO",
       "avaliacao": 5,
       "notas": null,

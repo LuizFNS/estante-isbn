@@ -29,6 +29,7 @@ object ExportacaoJson {
                     .put("paginas", l.paginas ?: JSONObject.NULL)
                     .put("generos", JSONArray(l.generos))
                     .put("capa_url", l.capaUrl ?: JSONObject.NULL)
+                    .put("sinopse", l.sinopse ?: JSONObject.NULL)
                     .put("status", l.status.name)
                     .put("avaliacao", l.avaliacao ?: JSONObject.NULL)
                     .put("notas", l.notas ?: JSONObject.NULL)
@@ -64,6 +65,7 @@ object ExportacaoJson {
             paginas = o.inteiro("paginas"),
             generos = (0 until (generos?.length() ?: 0)).map { generos!!.getString(it) }.take(5),
             capaUrl = o.texto("capa_url") ?: o.texto("capa"),
+            sinopse = o.texto("sinopse"),
             status = status,
             avaliacao = o.inteiro("avaliacao")?.takeIf { it in 1..5 },
             notas = o.texto("notas"),

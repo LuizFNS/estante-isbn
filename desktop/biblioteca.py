@@ -8,6 +8,7 @@ Exemplos:
     python biblioteca.py status 9788533608818 LIDO
     python biblioteca.py avaliar 9788533608818 5
     python biblioteca.py notas 9788533608818 "Releitura em 2026"
+    python biblioteca.py completar            # busca dados que faltam em todos
     python biblioteca.py remover 9788533608818
     python biblioteca.py stats
     python biblioteca.py exportar minha_biblioteca.json
@@ -55,6 +56,8 @@ def main(argv=None):
     s = sub.add_parser("notas")
     s.add_argument("isbn")
     s.add_argument("texto")
+    s = sub.add_parser("completar", help="preenche dados que faltam (sinopse, capa, páginas...)")
+    s.add_argument("isbn", nargs="?", help="padrão: todos os livros")
     s = sub.add_parser("remover")
     s.add_argument("isbn")
     sub.add_parser("stats")
@@ -90,6 +93,17 @@ def main(argv=None):
             print("OK" if bib.avaliar(a.isbn, a.nota) else "ISBN não encontrado")
         elif a.cmd == "notas":
             print("OK" if bib.anotar(a.isbn, a.texto) else "ISBN não encontrado")
+        elif a.cmd == "completar":
+            from api_livros import buscar_livro
+
+            alvos = [a.isbn] if a.isbn else [l["isbn"] for l in bib.listar()]
+            n = 0
+            for isbn in alvos:
+                dados = buscar_livro(isbn)
+                if dados and bib.completar(isbn, dados):
+                    n += 1
+                    print(f"Atualizado: {dados['titulo']}")
+            print(f"{n} de {len(alvos)} livro(s) atualizado(s)")
         elif a.cmd == "remover":
             print("Removido" if bib.remover(a.isbn) else "ISBN não encontrado")
         elif a.cmd == "stats":

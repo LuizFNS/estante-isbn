@@ -36,6 +36,26 @@ class LivroRepository(private val dao: LivroDao, private val api: LivroApi) {
     suspend fun anotar(livro: Livro, notas: String) =
         dao.atualizar(livro.copy(notas = notas.ifBlank { null }))
 
+    /**
+     * Busca o livro de novo nas fontes e preenche só o que está vazio.
+     * Status, avaliação, anotações e datas ficam como estão. Devolve true se algo mudou.
+     */
+    suspend fun completarDados(livro: Livro): Boolean {
+        val novo = api.buscar(livro.isbn) ?: return false
+        val completo = livro.copy(
+            autor = if (livro.autor == "Autor desconhecido") novo.autor else livro.autor,
+            editora = livro.editora ?: novo.editora,
+            ano = livro.ano ?: novo.ano,
+            paginas = livro.paginas ?: novo.paginas,
+            generos = livro.generos.ifEmpty { novo.generos },
+            capaUrl = livro.capaUrl ?: novo.capaUrl,
+            sinopse = livro.sinopse ?: novo.sinopse,
+        )
+        if (completo == livro) return false
+        dao.atualizar(completo)
+        return true
+    }
+
     suspend fun remover(livro: Livro) = dao.remover(livro)
 
     suspend fun exportarJson(): String = ExportacaoJson.exportar(dao.todos())

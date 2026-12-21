@@ -5,6 +5,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.luizfns.estante.EstanteApp
+import io.github.luizfns.estante.ui.ajustes.AjustesViewModel
 import io.github.luizfns.estante.ui.biblioteca.BibliotecaViewModel
 import io.github.luizfns.estante.ui.detalhe.DetalheViewModel
 import io.github.luizfns.estante.ui.estatisticas.EstatisticasViewModel
@@ -15,6 +16,7 @@ object Fabricas {
         initializer { BibliotecaViewModel(app().repositorio) }
         initializer { ScannerViewModel(app().repositorio) }
         initializer { EstatisticasViewModel(app().repositorio) }
+        initializer { AjustesViewModel(app().preferencias, app().atualizador) }
         initializer { DetalheViewModel(app().repositorio, createSavedStateHandle()) }
     }
 

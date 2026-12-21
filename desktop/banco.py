@@ -21,6 +21,7 @@ CREATE TABLE IF NOT EXISTS livros (
     paginas       INTEGER,
     generos       TEXT NOT NULL DEFAULT '[]',
     capa_url      TEXT,
+    sinopse       TEXT,
     status        TEXT NOT NULL DEFAULT 'LIDO'
                   CHECK (status IN ('QUERO_LER', 'LENDO', 'LIDO')),
     avaliacao     INTEGER CHECK (avaliacao BETWEEN 1 AND 5),
@@ -34,7 +35,7 @@ CREATE INDEX IF NOT EXISTS idx_livros_autor  ON livros(autor);
 
 CAMPOS = (
     "isbn", "titulo", "autor", "editora", "ano", "paginas", "generos",
-    "capa_url", "status", "avaliacao", "notas", "adicionado_em", "lido_em",
+    "capa_url", "sinopse", "status", "avaliacao", "notas", "adicionado_em", "lido_em",
 )
 
 
@@ -47,6 +48,14 @@ class Biblioteca:
         self.con = sqlite3.connect(caminho)
         self.con.row_factory = sqlite3.Row
         self.con.executescript(ESQUEMA)
+        self._migrar()
+
+    def _migrar(self):
+        """Bancos da versão 1.0 não têm a coluna sinopse."""
+        colunas = {c[1] for c in self.con.execute("PRAGMA table_info(livros)")}
+        if "sinopse" not in colunas:
+            self.con.execute("ALTER TABLE livros ADD COLUMN sinopse TEXT")
+            self.con.commit()
 
     def fechar(self):
         self.con.close()
@@ -119,6 +128,7 @@ class Biblioteca:
             "paginas": livro.get("paginas"),
             "generos": json.dumps(list(livro.get("generos") or [])[:5], ensure_ascii=False),
             "capa_url": livro.get("capa_url") or livro.get("capa"),
+            "sinopse": livro.get("sinopse"),
             "status": livro.get("status") or status,
             "avaliacao": livro.get("avaliacao"),
             "notas": livro.get("notas"),
@@ -159,6 +169,25 @@ class Biblioteca:
         cur = self.con.execute("UPDATE livros SET notas = ? WHERE isbn = ?", (notas, isbn))
         self.con.commit()
         return cur.rowcount == 1
+
+    def completar(self, isbn, dados):
+        """Preenche só os campos vazios com `dados` (não toca em status, nota e notas)."""
+        atual = self.obter(isbn)
+        if not atual:
+            return False
+        mudou = {}
+        for campo in ("editora", "ano", "paginas", "capa_url", "sinopse"):
+            if not atual.get(campo) and dados.get(campo):
+                mudou[campo] = dados[campo]
+        if not atual["generos"] and dados.get("generos"):
+            mudou["generos"] = json.dumps(dados["generos"][:5], ensure_ascii=False)
+        if atual["autor"] == "Autor desconhecido" and dados.get("autor"):
+            mudou["autor"] = dados["autor"]
+        if mudou:
+            sets = ", ".join(f"{c} = ?" for c in mudou)
+            self.con.execute(f"UPDATE livros SET {sets} WHERE isbn = ?", [*mudou.values(), isbn])
+            self.con.commit()
+        return bool(mudou)
 
     def remover(self, isbn):
         cur = self.con.execute("DELETE FROM livros WHERE isbn = ?", (isbn,))

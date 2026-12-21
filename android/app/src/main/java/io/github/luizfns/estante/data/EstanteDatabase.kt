@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import org.json.JSONArray
 
 class Conversores {
@@ -21,13 +23,22 @@ class Conversores {
     }
 }
 
-@Database(entities = [Livro::class], version = 1, exportSchema = true)
+@Database(entities = [Livro::class], version = 2, exportSchema = true)
 @TypeConverters(Conversores::class)
 abstract class EstanteDatabase : RoomDatabase() {
     abstract fun livroDao(): LivroDao
 
     companion object {
         fun criar(context: Context): EstanteDatabase =
-            Room.databaseBuilder(context, EstanteDatabase::class.java, "biblioteca.db").build()
+            Room.databaseBuilder(context, EstanteDatabase::class.java, "biblioteca.db")
+                .addMigrations(MIGRACAO_1_2)
+                .build()
+
+        /** v1.1: coluna de sinopse. */
+        val MIGRACAO_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE livros ADD COLUMN sinopse TEXT")
+            }
+        }
     }
 }

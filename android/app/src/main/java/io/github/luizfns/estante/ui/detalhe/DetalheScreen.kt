@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -28,6 +29,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -40,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.luizfns.estante.data.Livro
@@ -56,7 +60,17 @@ import java.util.Locale
 @Composable
 fun DetalheScreen(vm: DetalheViewModel, voltar: () -> Unit) {
     val ui by vm.ui.collectAsStateWithLifecycle()
+    val completando by vm.completando.collectAsStateWithLifecycle()
+    val mensagem by vm.mensagem.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
     var confirmarRemocao by remember { mutableStateOf(false) }
+
+    LaunchedEffect(mensagem) {
+        mensagem?.let {
+            snackbar.showSnackbar(it)
+            vm.mensagemExibida()
+        }
+    }
 
     LaunchedEffect(ui) { if (ui == DetalheUi.Removido) voltar() }
 
@@ -68,12 +82,20 @@ fun DetalheScreen(vm: DetalheViewModel, voltar: () -> Unit) {
                     IconButton(onClick = voltar) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
                 },
                 actions = {
+                    if (completando) {
+                        CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+                    } else {
+                        IconButton(onClick = vm::completarDados) {
+                            Icon(Icons.Filled.CloudDownload, "Completar dados pelas fontes")
+                        }
+                    }
                     IconButton(onClick = { confirmarRemocao = true }) {
                         Icon(Icons.Filled.Delete, "Remover da estante")
                     }
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         when (val estado = ui) {
             is DetalheUi.Pronto -> Conteudo(estado.livro, vm, Modifier.padding(padding))
@@ -140,6 +162,8 @@ private fun Conteudo(livro: Livro, vm: DetalheViewModel, modifier: Modifier) {
             }
         }
 
+        livro.sinopse?.let { Sinopse(it) }
+
         Spacer(Modifier.height(20.dp))
         Text("Status", style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(8.dp))
@@ -182,4 +206,19 @@ private fun Conteudo(livro: Livro, vm: DetalheViewModel, modifier: Modifier) {
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+@Composable
+private fun Sinopse(texto: String) {
+    var expandida by rememberSaveable { mutableStateOf(false) }
+    Spacer(Modifier.height(16.dp))
+    Text("Sinopse", style = MaterialTheme.typography.titleSmall)
+    Spacer(Modifier.height(4.dp))
+    Text(
+        texto,
+        style = MaterialTheme.typography.bodyMedium,
+        maxLines = if (expandida) Int.MAX_VALUE else 5,
+        overflow = TextOverflow.Ellipsis,
+    )
+    TextButton(onClick = { expandida = !expandida }) { Text(if (expandida) "Mostrar menos" else "Ler mais") }
 }

@@ -1,0 +1,87 @@
+package io.github.luizfns.estante.ui.ajustes
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.github.luizfns.estante.data.Atualizador
+import io.github.luizfns.estante.data.Fonte
+import io.github.luizfns.estante.data.Preferencias
+import io.github.luizfns.estante.data.Release
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.io.File
+
+sealed interface EstadoAtualizacao {
+    data object Ocioso : EstadoAtualizacao
+    data object Verificando : EstadoAtualizacao
+    data object EmDia : EstadoAtualizacao
+    data class Disponivel(val release: Release) : EstadoAtualizacao
+    data class Baixando(val release: Release, val progresso: Float) : EstadoAtualizacao
+    data class Baixado(val release: Release, val apk: File) : EstadoAtualizacao
+    data class Erro(val mensagem: String) : EstadoAtualizacao
+}
+
+/** Fica no escopo da Activity: a verificação ao abrir o app e a aba Ajustes compartilham o estado. */
+class AjustesViewModel(
+    private val preferencias: Preferencias,
+    val atualizador: Atualizador,
+) : ViewModel() {
+
+    val fontes: StateFlow<Set<Fonte>> = preferencias.fontes
+    val verificarAoAbrir: StateFlow<Boolean> = preferencias.verificarAoAbrir
+
+    private val _estado = MutableStateFlow<EstadoAtualizacao>(EstadoAtualizacao.Ocioso)
+    val estado: StateFlow<EstadoAtualizacao> = _estado.asStateFlow()
+
+    private var tarefa: Job? = null
+    private var verificouAoAbrir = false
+
+    fun ativarFonte(fonte: Fonte, ativa: Boolean) = preferencias.ativarFonte(fonte, ativa)
+
+    fun definirVerificarAoAbrir(valor: Boolean) = preferencias.definirVerificarAoAbrir(valor)
+
+    /** Chamado quando o app abre: verifica em silêncio, uma vez, se o ajuste estiver ligado. */
+    fun verificarAoAbrirSeAtivo() {
+        if (verificouAoAbrir || !verificarAoAbrir.value) return
+        verificouAoAbrir = true
+        verificar(silencioso = true)
+    }
+
+    fun verificar(silencioso: Boolean = false) {
+        if (tarefa?.isActive == true) return
+        tarefa = viewModelScope.launch {
+            if (!silencioso) _estado.value = EstadoAtualizacao.Verificando
+            _estado.value = try {
+                val release = atualizador.ultimaRelease()
+                when {
+                    release != null && atualizador.eMaisNova(release) -> EstadoAtualizacao.Disponivel(release)
+                    silencioso -> EstadoAtualizacao.Ocioso
+                    else -> EstadoAtualizacao.EmDia
+                }
+            } catch (e: Exception) {
+                if (silencioso) EstadoAtualizacao.Ocioso
+                else EstadoAtualizacao.Erro("Não foi possível consultar as releases: ${e.message}")
+            }
+        }
+    }
+
+    fun baixar() {
+        val release = when (val e = _estado.value) {
+            is EstadoAtualizacao.Disponivel -> e.release
+            else -> return
+        }
+        tarefa = viewModelScope.launch {
+            _estado.value = EstadoAtualizacao.Baixando(release, 0f)
+            _estado.value = try {
+                val apk = atualizador.baixar(release) { p ->
+                    _estado.value = EstadoAtualizacao.Baixando(release, p)
+                }
+                EstadoAtualizacao.Baixado(release, apk)
+            } catch (e: Exception) {
+                EstadoAtualizacao.Erro("Falha no download: ${e.message}")
+            }
+        }
+    }
+}

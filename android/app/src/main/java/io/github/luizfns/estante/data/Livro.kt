@@ -22,6 +22,7 @@ data class Livro(
     val paginas: Int? = null,
     val generos: List<String> = emptyList(),
     @ColumnInfo(name = "capa_url") val capaUrl: String? = null,
+    val sinopse: String? = null,
     val status: StatusLeitura = StatusLeitura.LIDO,
     val avaliacao: Int? = null,
     val notas: String? = null,

@@ -15,8 +15,11 @@ android {
         applicationId = "io.github.luizfns.estante"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
+
+        // repositório de onde o app busca atualizações (aba Ajustes)
+        buildConfigField("String", "REPOSITORIO", "\"LuizFNS/estante-isbn\"")
     }
 
     // Assinatura da release: android/keystore.properties (fora do git) ou variáveis de ambiente.
@@ -55,6 +58,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

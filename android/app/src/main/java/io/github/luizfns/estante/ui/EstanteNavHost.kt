@@ -6,13 +6,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -24,6 +29,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import io.github.luizfns.estante.ui.ajustes.AjustesScreen
+import io.github.luizfns.estante.ui.ajustes.AjustesViewModel
+import io.github.luizfns.estante.ui.ajustes.EstadoAtualizacao
 import io.github.luizfns.estante.ui.biblioteca.BibliotecaScreen
 import io.github.luizfns.estante.ui.detalhe.DetalheScreen
 import io.github.luizfns.estante.ui.estatisticas.EstatisticasScreen
@@ -33,6 +41,7 @@ private enum class Aba(val rota: String, val rotulo: String, val icone: ImageVec
     BIBLIOTECA("biblioteca", "Estante", Icons.AutoMirrored.Filled.MenuBook),
     SCANNER("scanner", "Escanear", Icons.Filled.QrCodeScanner),
     ESTATISTICAS("estatisticas", "Estatísticas", Icons.Filled.BarChart),
+    AJUSTES("ajustes", "Ajustes", Icons.Filled.Settings),
 }
 
 @Composable
@@ -40,6 +49,12 @@ fun EstanteNavHost() {
     val nav = rememberNavController()
     val entrada by nav.currentBackStackEntryAsState()
     val rotaAtual = entrada?.destination?.route
+
+    // Criado fora do NavHost: fica no escopo da Activity e é compartilhado com a aba Ajustes.
+    val ajustes: AjustesViewModel = viewModel(factory = Fabricas.todas)
+    val atualizacao by ajustes.estado.collectAsStateWithLifecycle()
+    val temAtualizacao = atualizacao is EstadoAtualizacao.Disponivel || atualizacao is EstadoAtualizacao.Baixado
+    LaunchedEffect(Unit) { ajustes.verificarAoAbrirSeAtivo() }
 
     Scaffold(
         bottomBar = {
@@ -49,7 +64,13 @@ fun EstanteNavHost() {
                         NavigationBarItem(
                             selected = rotaAtual == aba.rota,
                             onClick = { nav.irParaAba(aba.rota) },
-                            icon = { Icon(aba.icone, null) },
+                            icon = {
+                                if (aba == Aba.AJUSTES && temAtualizacao) {
+                                    BadgedBox(badge = { Badge() }) { Icon(aba.icone, "Atualização disponível") }
+                                } else {
+                                    Icon(aba.icone, null)
+                                }
+                            },
                             label = { Text(aba.rotulo) },
                         )
                     }
@@ -77,6 +98,9 @@ fun EstanteNavHost() {
             }
             composable(Aba.ESTATISTICAS.rota) {
                 EstatisticasScreen(vm = viewModel(factory = Fabricas.todas))
+            }
+            composable(Aba.AJUSTES.rota) {
+                AjustesScreen(vm = ajustes)
             }
             composable(
                 "livro/{isbn}",
