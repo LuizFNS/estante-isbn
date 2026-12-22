@@ -89,8 +89,12 @@ desconhecidas). Requer Android 8.0 ou superior.
   (capa, sinopse, páginas…) sem mexer em status, nota ou anotações.
 - **Leitura coletiva (LC)**: na tela do livro, a etiqueta rápida "LC" marca o
   livro; dentro dela vão o grupo, a data e a hora do encontro e um lembrete por
-  notificação nesse horário (pelo WorkManager, que sobrevive a reinícios). Os
-  livros com LC ganham um selo e um filtro próprio na estante.
+  notificação nesse horário (pelo WorkManager, que sobrevive a reinícios). Na
+  estante, cada livro com LC mostra a etiqueta com a data e o nome do encontro,
+  e há um atalho de filtro próprio. As LCs sem data ou com encontro de hoje em
+  diante ficam no topo da lista, da mais próxima para a mais distante (dá para
+  desligar em Ajustes → Estante). O app pede a permissão de notificação logo
+  ao abrir.
 - **Compartilhar**: gera uma imagem para o Instagram (story 9:16, feed 4:5 ou
   post 1:1) com a mudança de status ("Terminei de ler", com as estrelas) ou um
   trecho das anotações. Fundos Cerejeira (com pétalas), Pêssego, Natureza,
@@ -147,8 +151,14 @@ procurada nesta ordem, parando na primeira que encontrar:
 Toda capa é conferida antes de ser usada: o endereço precisa devolver uma
 imagem de verdade (pelo menos 50×70 px), o que descarta as imagens de "sem
 capa" que algumas bases devolvem. Endereços `http` passam para `https`, que o
-Android exige. Para livros já cadastrados com capa quebrada, use ⋮ → Buscar
-capas que faltam na estante.
+Android exige.
+
+Cada capa conferida tem a **miniatura salva no aparelho** (até 480 px de altura),
+então a estante abre rápido e mostra as capas mesmo sem internet. Ao abrir a
+estante, o app busca sozinho, em segundo plano, a capa dos livros que ainda
+não têm uma conferida. Um livro sem capa em nenhuma fonte só é procurado de novo
+depois de 7 dias. O menu ⋮ → Buscar capas que faltam mostra quantos livros
+faltam e busca todos na hora.
 
 Cada etapa pode ser desligada em Ajustes. A busca de imagens do Google em si
 não é usada: a página bloqueia acesso automatizado e a API oficial (Custom

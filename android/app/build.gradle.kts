@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.luizfns.estante"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "1.7.0"
+        versionCode = 10
+        versionName = "1.8.0"
 
         // repositório de onde o app busca atualizações (aba Ajustes)
         buildConfigField("String", "REPOSITORIO", "\"LuizFNS/estante-isbn\"")

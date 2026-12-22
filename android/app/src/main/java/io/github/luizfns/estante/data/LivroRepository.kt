@@ -1,12 +1,16 @@
 package io.github.luizfns.estante.data
 
 import androidx.room.withTransaction
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 
 class LivroRepository(
     private val db: EstanteDatabase,
     private val api: LivroApi,
     private val lembretes: Lembretes? = null,
+    private val miniaturas: Miniaturas? = null,
 ) {
     private val dao = db.livroDao()
     private val pastaDao = db.pastaDao()
@@ -14,6 +18,9 @@ class LivroRepository(
     val livros: Flow<List<Livro>> = dao.observarTodos()
     val pastas: Flow<List<Pasta>> = pastaDao.observarPastas()
     val vinculos: Flow<List<LivroPasta>> = pastaDao.observarVinculos()
+
+    /** Contador dos livros sem a tag interna de capa. */
+    val semCapa: Flow<Int> = dao.contarSemCapa()
 
     fun observar(isbn: String): Flow<Livro?> = dao.observar(isbn)
 
@@ -42,33 +49,88 @@ class LivroRepository(
         return api.capasCandidatas(livro)
     }
 
-    suspend fun definirCapa(isbn: String, url: String?) =
-        dao.definirCapa(isbn, url?.trim()?.ifEmpty { null }?.let(::https))
+    /**
+     * Capa escolhida pelo usuário: baixa a miniatura na hora. null remove a capa e
+     * impede que a busca automática ponha outra no lugar.
+     */
+    suspend fun definirCapa(isbn: String, url: String?): Unit = withContext(Dispatchers.IO) {
+        val limpa = url?.trim()?.ifEmpty { null }?.let(::https)
+        if (limpa == null) {
+            miniaturas?.apagar(isbn)
+            dao.definirCapa(isbn, null, false, null, Livro.CAPA_NUNCA_BUSCAR)
+            return@withContext
+        }
+        val local = Http.baixarImagem(limpa)?.let { miniaturas?.salvar(isbn, it) }
+        dao.definirCapa(isbn, limpa, local != null, local, System.currentTimeMillis())
+    }
 
     /**
-     * Procura capa para os livros sem capa ou com capa quebrada (link que não
-     * entrega imagem). [progresso] recebe (feitos, total). Devolve quantas capas novas.
+     * Miniatura apagada (ex.: backup restaurado em outro aparelho sem os arquivos):
+     * o livro perde a tag e volta para a fila da busca de capas.
      */
-    suspend fun buscarCapasFaltando(progresso: (Int, Int) -> Unit = { _, _ -> }): Int =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            val livros = dao.todos()
-            var novas = 0
-            livros.forEachIndexed { i, l ->
-                progresso(i, livros.size)
-                val atual = l.capaUrl
-                if (atual == null || !Http.imagemValida(atual)) {
-                    val capa = runCatching { api.buscarCapa(l) }.getOrNull()
-                    if (capa != null && capa != atual) {
-                        dao.definirCapa(l.isbn, capa)
-                        novas++
-                    } else if (atual != null && atual != https(atual)) {
-                        dao.definirCapa(l.isbn, https(atual))
-                    }
-                }
-            }
-            progresso(livros.size, livros.size)
-            novas
+    suspend fun conferirMiniaturas(): Unit = withContext(Dispatchers.IO) {
+        dao.todos().filter { it.capaLocal != null && !java.io.File(it.capaLocal).exists() }.forEach {
+            dao.definirCapa(it.isbn, it.capaUrl, false, null, null)
         }
+    }
+
+    /** Resultado de uma rodada de busca de capas. */
+    data class ResultadoCapas(val prontas: Int, val semCapa: Int)
+
+    /**
+     * Confere os livros sem a tag de capa: valida o endereço atual ou procura um
+     * novo nas fontes, baixa a miniatura e marca a tag. Na busca [automatica], os
+     * livros já procurados há menos de [ESPERA_CAPA] ficam de fora, para não
+     * consultar as fontes a cada abertura do app.
+     */
+    suspend fun buscarCapasFaltando(
+        automatica: Boolean = false,
+        progresso: (Int, Int) -> Unit = { _, _ -> },
+    ): ResultadoCapas = withContext(Dispatchers.IO) {
+        conferirMiniaturas()
+        val agora = System.currentTimeMillis()
+        val livros = dao.semCapa().filter { precisaBuscarCapa(it, agora, automatica) }
+        var prontas = 0
+        livros.forEachIndexed { i, l ->
+            progresso(i, livros.size)
+            var url = l.capaUrl?.let(::https)
+            var bytes = url?.let(Http::baixarImagem)
+            if (bytes == null) {
+                url = try {
+                    api.buscarCapa(l)?.let(::https)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+                bytes = url?.let(Http::baixarImagem)
+            }
+            val local = bytes?.let { miniaturas?.salvar(l.isbn, it) }
+            val gravou = db.withTransaction {
+                // A rede pode demorar: se o usuário trocou a capa nesse meio-tempo, a dele vale.
+                val atual = dao.obter(l.isbn) ?: return@withTransaction false
+                if (atual.capaUrl != l.capaUrl || atual.temCapa) return@withTransaction false
+                if (bytes != null) dao.definirCapa(l.isbn, url, local != null || miniaturas == null, local, agora)
+                else dao.definirCapa(l.isbn, l.capaUrl?.let(::https), false, null, agora)
+                bytes != null
+            }
+            if (gravou) prontas++ else if (local != null) miniaturas?.apagar(l.isbn)
+        }
+        progresso(livros.size, livros.size)
+        ResultadoCapas(prontas, livros.size - prontas)
+    }
+
+    companion object {
+        /** Intervalo entre duas buscas automáticas de capa para o mesmo livro. */
+        const val ESPERA_CAPA = 7L * 24 * 60 * 60 * 1000
+
+        fun precisaBuscarCapa(l: Livro, agora: Long, automatica: Boolean): Boolean = when {
+            l.temCapa -> false
+            l.capaVerificadaEm == Livro.CAPA_NUNCA_BUSCAR -> false
+            !automatica -> true
+            else -> l.capaVerificadaEm == null || agora - l.capaVerificadaEm >= ESPERA_CAPA
+        }
+    }
 
     // ---------- Leitura Coletiva ----------
 
@@ -144,6 +206,7 @@ class LivroRepository(
             dao.remover(livro)
         }
         lembretes?.cancelar(livro.isbn)
+        miniaturas?.apagar(livro.isbn)
     }
 
     // ---------- em lote (seleção múltipla) ----------
@@ -155,7 +218,7 @@ class LivroRepository(
                 dao.obter(isbn)?.let { dao.remover(it) }
             }
         }
-        isbns.forEach { lembretes?.cancelar(it) }
+        isbns.forEach { lembretes?.cancelar(it); miniaturas?.apagar(it) }
     }
 
     suspend fun mudarStatus(isbns: Collection<String>, status: StatusLeitura) = db.withTransaction {

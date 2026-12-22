@@ -5,6 +5,7 @@ import io.github.luizfns.estante.data.Atualizador
 import io.github.luizfns.estante.data.BuscaCapa
 import io.github.luizfns.estante.data.EstanteDatabase
 import io.github.luizfns.estante.data.Lembretes
+import io.github.luizfns.estante.data.Miniaturas
 import io.github.luizfns.estante.data.LivroApi
 import io.github.luizfns.estante.data.LivroRepository
 import io.github.luizfns.estante.data.Preferencias
@@ -30,6 +31,7 @@ class EstanteApp : Application() {
                 ),
             ),
             lembretes = lembretes,
+            miniaturas = Miniaturas(java.io.File(filesDir, "capas")),
         )
     }
 }

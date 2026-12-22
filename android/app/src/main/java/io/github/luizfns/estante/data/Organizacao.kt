@@ -20,6 +20,18 @@ data class Grupo(
 
 object Organizacao {
 
+    /**
+     * LCs ativas primeiro: as sem data e as com encontro a partir de [desde]
+     * (início do dia de hoje, para a LC do dia não sumir do topo depois do horário).
+     * As com data vêm na ordem do encontro mais próximo e as sem data depois delas.
+     * O resto mantém a ordem recebida.
+     */
+    fun priorizarLc(livros: List<Livro>, desde: Long): List<Livro> {
+        val (ativas, resto) = livros.partition { it.lc && (it.lcData == null || it.lcData >= desde) }
+        return ativas.sortedWith(compareBy(nullsLast()) { it.lcData }) + resto
+    }
+
+
     /** Texto sem acentos e em minúsculas, para busca e comparação. */
     fun normalizar(s: String): String =
         Normalizer.normalize(s, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().trim()

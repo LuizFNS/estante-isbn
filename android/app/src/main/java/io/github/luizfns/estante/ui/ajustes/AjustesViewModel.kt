@@ -44,6 +44,8 @@ class AjustesViewModel(
     val recentes: StateFlow<Int> = preferencias.recentes
     fun definirStatusAutomatico(s: io.github.luizfns.estante.data.StatusLeitura?) = preferencias.definirStatusAutomatico(s)
     fun definirRecentes(n: Int) = preferencias.definirRecentes(n)
+    val lcPrimeiro: StateFlow<Boolean> = preferencias.lcPrimeiro
+    fun definirLcPrimeiro(v: Boolean) = preferencias.definirLcPrimeiro(v)
 
     fun definirTema(t: Tema) = preferencias.definirTema(t)
     fun definirModoEscuro(m: ModoEscuro) = preferencias.definirModoEscuro(m)

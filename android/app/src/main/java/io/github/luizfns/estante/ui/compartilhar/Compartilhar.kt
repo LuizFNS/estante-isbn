@@ -1,5 +1,7 @@
 package io.github.luizfns.estante.ui.compartilhar
 
+import io.github.luizfns.estante.data.https
+
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -120,7 +122,9 @@ class CompartilharViewModel(
             val l = repo.obterLocal(isbn) ?: return@launch
             _config.value = _config.value.copy(texto = textoPadrao(l, _config.value.modo))
             _livro.value = l
-            capa.value = l.capaUrl?.let { url -> baixarCapa(context, url) }
+            // Capa em boa resolução pela internet; sem conexão, a miniatura salva no aparelho.
+            capa.value = l.capaUrl?.let { url -> baixarCapa(context, https(url)) }
+                ?: l.capaLocal?.let { baixarCapa(context, File(it)) }
             capaCarregada.value = true
         }
     }
@@ -150,7 +154,7 @@ class CompartilharViewModel(
         _config.value = novo
     }
 
-    private suspend fun baixarCapa(context: Context, url: String): Bitmap? = runCatching {
+    private suspend fun baixarCapa(context: Context, url: Any): Bitmap? = runCatching {
         val r = ImageLoader(context).execute(
             ImageRequest.Builder(context).data(url).allowHardware(false).size(800).build()
         )

@@ -270,7 +270,7 @@ private fun DialogoAdicionarLivros(
                         ListItem(
                             headlineContent = { Text(l.titulo, maxLines = 2, overflow = TextOverflow.Ellipsis) },
                             supportingContent = { Text(l.autor, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            leadingContent = { Capa(l.capaUrl, l.titulo, Modifier.size(36.dp, 54.dp), sombra = 1.dp) },
+                            leadingContent = { Capa(l.imagemCapa, l.titulo, Modifier.size(36.dp, 54.dp), sombra = 1.dp) },
                             trailingContent = { Checkbox(marcado, onCheckedChange = null) },
                             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                             modifier = Modifier.clickable { if (marcado) marcados -= l.isbn else marcados += l.isbn },

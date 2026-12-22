@@ -430,7 +430,7 @@ private fun PainelResultado(
 @Composable
 private fun ResumoLivro(livro: Livro) {
     Row {
-        Capa(livro.capaUrl, livro.titulo, Modifier.size(width = 64.dp, height = 96.dp))
+        Capa(livro.imagemCapa, livro.titulo, Modifier.size(width = 64.dp, height = 96.dp))
         Spacer(Modifier.width(12.dp))
         Column {
             Text(livro.titulo, style = MaterialTheme.typography.titleMedium, maxLines = 3)
@@ -600,7 +600,7 @@ private fun ItemEscaneado(
         },
         leadingContent = {
             if (livro != null) {
-                Capa(livro.capaUrl, livro.titulo, Modifier.size(width = 36.dp, height = 54.dp), sombra = 1.dp)
+                Capa(livro.imagemCapa, livro.titulo, Modifier.size(width = 36.dp, height = 54.dp), sombra = 1.dp)
             } else {
                 Icon(
                     if (item.resultado == Resultado.ERRO) Icons.Filled.CloudOff else Icons.AutoMirrored.Filled.HelpOutline,

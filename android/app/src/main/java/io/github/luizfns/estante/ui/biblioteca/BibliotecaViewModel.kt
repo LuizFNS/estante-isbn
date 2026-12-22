@@ -8,6 +8,7 @@ import io.github.luizfns.estante.data.Livro
 import io.github.luizfns.estante.data.LivroRepository
 import io.github.luizfns.estante.data.Organizacao
 import io.github.luizfns.estante.data.Pasta
+import io.github.luizfns.estante.data.Preferencias
 import io.github.luizfns.estante.data.StatusLeitura
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -25,6 +27,10 @@ enum class Ordem(val rotulo: String) {
     AUTOR("Autor"),
     AVALIACAO("Avaliação"),
 }
+
+/** Meia-noite de hoje, no fuso do aparelho. */
+private fun inicioDeHoje(): Long =
+    java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
 
 enum class Visao(val rotulo: String) { LIVROS("Livros"), PASTAS("Pastas") }
 
@@ -51,7 +57,10 @@ data class BibliotecaUi(
     val carregando: Boolean = true,
 )
 
-class BibliotecaViewModel(private val repo: LivroRepository) : ViewModel() {
+class BibliotecaViewModel(
+    private val repo: LivroRepository,
+    private val preferencias: Preferencias,
+) : ViewModel() {
 
     private val _filtros = MutableStateFlow(Filtros())
     val filtros: StateFlow<Filtros> = _filtros.asStateFlow()
@@ -66,8 +75,8 @@ class BibliotecaViewModel(private val repo: LivroRepository) : ViewModel() {
     val mensagem: StateFlow<String?> = _mensagem.asStateFlow()
 
     val ui: StateFlow<BibliotecaUi> = combine(
-        repo.livros, repo.pastas, repo.vinculos, _filtros, agrupamento,
-    ) { todos, pastas, vinculos, f, agrup ->
+        repo.livros, repo.pastas, repo.vinculos, _filtros.combine(preferencias.lcPrimeiro, ::Pair), agrupamento,
+    ) { todos, pastas, vinculos, (f, lcPrimeiro), agrup ->
         val t = Organizacao.normalizar(f.termo)
         val filtrados = todos
             .filter { f.status == null || it.status == f.status }
@@ -86,6 +95,7 @@ class BibliotecaViewModel(private val repo: LivroRepository) : ViewModel() {
                     Ordem.AVALIACAO -> lista.sortedByDescending { it.avaliacao ?: 0 }
                 }
             }
+            .let { if (lcPrimeiro) Organizacao.priorizarLc(it, inicioDeHoje()) else it }
         val porIsbn = todos.associateBy { it.isbn }
         val membros = vinculos.groupBy({ it.pastaId }, { it.isbn })
         BibliotecaUi(
@@ -263,16 +273,42 @@ class BibliotecaViewModel(private val repo: LivroRepository) : ViewModel() {
     /** Texto de progresso enquanto busca capas ("12/40"), ou null quando parado. */
     val progressoCapas: StateFlow<String?> = _progressoCapas.asStateFlow()
 
+    /** Contador dos livros sem a tag interna de capa. */
+    val semCapa: StateFlow<Int> = repo.semCapa.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+
+    /** Ao abrir a estante: se o contador for maior que zero, busca em segundo plano, sem avisos. */
+    fun buscarCapasAutomatico() {
+        if (_progressoCapas.value != null) return
+        viewModelScope.launch {
+            runCatching { repo.conferirMiniaturas() }
+            if (repo.semCapa.first() == 0) return@launch
+            if (_progressoCapas.value != null) return@launch
+            _progressoCapas.value = "…"
+            try {
+                val r = repo.buscarCapasFaltando(automatica = true) { feito, total ->
+                    if (total > 0) _progressoCapas.value = "$feito/$total"
+                }
+                if (r.prontas > 0) _mensagem.value = if (r.prontas == 1) "1 capa baixada" else "${r.prontas} capas baixadas"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // silenciosa: tenta de novo na próxima vez
+            } finally {
+                _progressoCapas.value = null
+            }
+        }
+    }
+
     fun buscarCapasFaltando() {
         if (_progressoCapas.value != null) return
         _progressoCapas.value = "…"
         viewModelScope.launch {
             _mensagem.value = try {
-                val n = repo.buscarCapasFaltando { feito, total -> _progressoCapas.value = "$feito/$total" }
-                when (n) {
-                    0 -> "Nenhuma capa nova encontrada"
-                    1 -> "1 capa encontrada"
-                    else -> "$n capas encontradas"
+                val r = repo.buscarCapasFaltando { feito, total -> _progressoCapas.value = "$feito/$total" }
+                when {
+                    r.prontas == 0 && r.semCapa == 0 -> "Todos os livros já têm capa"
+                    r.semCapa == 0 -> if (r.prontas == 1) "1 capa pronta" else "${r.prontas} capas prontas"
+                    else -> "${r.prontas} capa(s) prontas · ${r.semCapa} livro(s) seguem sem capa"
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e

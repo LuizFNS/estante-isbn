@@ -18,7 +18,7 @@ import io.github.luizfns.estante.ui.scanner.ScannerViewModel
 
 object Fabricas {
     val todas = viewModelFactory {
-        initializer { BibliotecaViewModel(app().repositorio) }
+        initializer { BibliotecaViewModel(app().repositorio, app().preferencias) }
         initializer { ScannerViewModel(app().repositorio, app().preferencias) }
         initializer { BuscaNomeViewModel(app().repositorio, app().preferencias) }
         initializer { NovoLivroViewModel(app().repositorio, app().preferencias, createSavedStateHandle()) }

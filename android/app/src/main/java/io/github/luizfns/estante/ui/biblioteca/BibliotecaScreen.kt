@@ -147,6 +147,9 @@ fun BibliotecaScreen(
     val foco = remember { FocusRequester() }
     LaunchedEffect(buscaAberta) { if (buscaAberta) runCatching { foco.requestFocus() } }
     val progressoCapas by vm.progressoCapas.collectAsStateWithLifecycle()
+    val semCapa by vm.semCapa.collectAsStateWithLifecycle()
+    // Toda vez que a estante aparece: se há livros sem a tag de capa, busca sozinha.
+    LaunchedEffect(Unit) { vm.buscarCapasAutomatico() }
     var novaPasta by rememberSaveable { mutableStateOf(false) }
     var escolherPastas by rememberSaveable { mutableStateOf(false) }
     val pastasSel by vm.pastasSelecionadas.collectAsStateWithLifecycle()
@@ -242,7 +245,7 @@ fun BibliotecaScreen(
                                 when (submenu) {
                                     Submenu.PRINCIPAL -> {
                                         DropdownMenuItem(
-                                            text = { Text("Buscar capas que faltam") },
+                                            text = { Text(if (semCapa > 0) "Buscar capas que faltam ($semCapa)" else "Buscar capas que faltam") },
                                             leadingIcon = { Icon(Icons.Filled.Image, null) },
                                             enabled = progressoCapas == null && ui.total > 0,
                                             onClick = { menu = false; vm.buscarCapasFaltando() },

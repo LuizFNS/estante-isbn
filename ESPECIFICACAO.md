@@ -4,7 +4,7 @@ Documento de referência para manter o código, os dados, o visual e os textos
 do projeto padronizados. Vale para o app Android e para o scanner desktop.
 Ao mudar uma regra descrita aqui, atualize este arquivo no mesmo commit.
 
-Versão de referência: **1.7.0** (versionCode 9, banco Room versão 4).
+Versão de referência: **1.8.0** (versionCode 10, banco Room versão 5).
 
 **Nome:** o app se chama **MyGrimoire** (antes "Estante ISBN"). O nome aparece no
 `app_name`, na assinatura da imagem de compartilhar, na pasta de imagens salvas,
@@ -114,6 +114,9 @@ importar). Testes em `desktop/tests` (pytest).
 | `notas` | TEXT | anotações livres |
 | `adicionado_em`, `lido_em` | INTEGER (ms) | `lido_em` é preenchido ao virar LIDO |
 | `lc`, `lc_data`, `lc_nome`, `lc_lembrete` | | leitura coletiva (seção 4.6) |
+| `tem_capa` | INTEGER 0/1 | **uso interno, não aparece na tela**: capa conferida e miniatura salva (seção 4.3) |
+| `capa_local` | TEXT | caminho da miniatura em `files/capas/`; não vai para o backup JSON |
+| `capa_verificada_em` | INTEGER (ms) | última busca de capa; `Long.MAX_VALUE` (`CAPA_NUNCA_BUSCAR`) = o usuário removeu a capa |
 
 ### 3.2 Status de leitura
 
@@ -176,7 +179,15 @@ Formato documentado no README ("Formato de exportação"). Regras:
 - **Ordem da busca separada** (`FonteCapa`): Open Library por ISBN, depois Google Books por "título autor", depois Open Library por título.
 - **Correção pelo usuário:**
   - na tela do livro, a capa abre o seletor de candidatas (todas as fontes, validadas em paralelo, até 12), com opção de colar link e de remover;
-  - na estante, ⋮ → "Buscar capas que faltam" percorre os livros sem capa ou com capa quebrada.
+  - na estante, ⋮ → "Buscar capas que faltam (n)" mostra o contador e busca todos os livros sem a tag, na hora.
+- **Tag e miniatura (v1.8):**
+  - `tem_capa` só vira 1 quando a imagem foi baixada e validada e a miniatura (`Miniaturas`, até 480 px, JPEG 85) foi salva em `files/capas/<isbn>-<hora>.jpg`. A hora no nome evita que o cache do Coil mostre a capa antiga.
+  - As telas mostram `Livro.imagemCapa`: a miniatura local se houver, senão a URL. A imagem de compartilhar usa a URL (mais resolução) e, sem internet, a miniatura.
+  - **Contador:** `LivroDao.contarSemCapa()` conta os livros com `tem_capa = 0`, fora os que o usuário deixou sem capa de propósito.
+  - **Busca automática:** cada vez que a estante aparece, se o contador for maior que 0, a busca roda em segundo plano. Um livro procurado sem sucesso espera `ESPERA_CAPA` (7 dias) para a próxima tentativa automática. A busca manual ignora essa espera.
+  - Trocar o endereço da capa (edição ou "completar dados") zera a tag e a miniatura no próprio UPDATE. A capa escolhida pelo usuário baixa a miniatura na hora. Remover a capa grava `CAPA_NUNCA_BUSCAR`.
+  - Se o arquivo da miniatura sumir (o backup do Android leva só o banco), `conferirMiniaturas()` tira a tag e o livro volta para a fila.
+  - Remover o livro apaga a miniatura.
 - Raspar a busca de imagens do Google é **proibido**: a página bloqueia acesso automatizado e a API Custom Search está sendo desligada.
 
 ### 4.4 Gravação
@@ -198,7 +209,9 @@ Formato documentado no README ("Formato de exportação"). Regras:
 - A etiqueta "LC" no livro guarda nome do grupo, data/hora e o lembrete.
 - O lembrete usa WorkManager com trabalho único `lc-<isbn>` (REPLACE), canal `leitura_coletiva` e ícone `ic_grimorio`. Ao tocar na notificação, o livro abre (extra `EXTRA_ABRIR_LIVRO`).
 - Remover o livro ou tirar a LC cancela o lembrete. Importar reagenda.
-- No Android 13+, ligar o lembrete pede a permissão de notificação.
+- No Android 13+, o app pede a permissão de notificação **logo ao abrir** (`MainActivity`, só enquanto não foi concedida). Ligar o lembrete pede de novo, se preciso.
+- **Na listagem**, o `CartaoLivro` mostra `LinhaLc`: o selo "LC" com a data/hora e o nome (`textoLc`: "12/01 19:30 · Clube"; sem a hora quando o horário é meia-noite). A cor é `tertiary` para encontros futuros e `onSurfaceVariant` para os que já passaram.
+- **Prioridade (configurável, `lc_primeiro`, ligada por padrão):** na estante, as LCs sem data ou com encontro a partir do início do dia de hoje vêm primeiro, da data mais próxima para a mais distante e depois as sem data. O resto segue a ordenação escolhida (`Organizacao.priorizarLc`).
 
 ### 4.7 Atualizações
 
@@ -412,6 +425,7 @@ Desenhada com `android.graphics` (`GeradorImagem.gerar`). Não depende de uma te
 | `status_automatico` | status do escaneamento rápido (nulo = desligado) |
 | `recentes_scanner` | tamanho da lista de recentes (padrão 10) |
 | `estilo_compartilhar` | último fundo da imagem |
+| `lc_primeiro` | LCs ativas no topo da estante (padrão: sim) |
 
 Uma preferência nova ganha uma constante no `companion` de `Preferencias`, um
 `StateFlow` e uma linha nesta tabela.
@@ -446,10 +460,10 @@ Uma preferência nova ganha uma constante no `companion` de `Preferencias`, um
 
 ### 11.1 Testes
 
-- **Android:** `./gradlew testDebugUnitTest` (JUnit 4, `org.json` real para os parsers). Hoje são 30 testes:
+- **Android:** `./gradlew testDebugUnitTest` (JUnit 4, `org.json` real para os parsers). Hoje são 34 testes:
   - `IsbnTest`, `FontesEAtualizacaoTest`, `BuscaCapaTest`, `OrganizacaoTest`;
   - `FormLivroTest`, `ExportacaoJsonTest`, `ConfirmadorLeituraTest`;
-  - `NovidadesV15Test`, `NovidadesV16Test`, `CadastroTest`.
+  - `NovidadesV15Test`, `NovidadesV16Test`, `NovidadesV18Test`, `CadastroTest`.
 - **Desktop:** `cd desktop && python -m pytest -q` (12 testes).
 - Toda regra nova em função pura ganha teste. Correções de bug ganham um teste que reproduz o bug, quando possível.
 - O app não tem testes instrumentados: valide no aparelho as mudanças de tela, câmera e notificação.

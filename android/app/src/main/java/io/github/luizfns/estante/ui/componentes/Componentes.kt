@@ -111,7 +111,8 @@ fun Capa(url: String?, titulo: String, modifier: Modifier = Modifier, sombra: Dp
             Box(Modifier.matchParentSize()) { semCapa() }
         } else {
             SubcomposeAsyncImage(
-                model = io.github.luizfns.estante.data.https(url),
+                // Miniatura salva no aparelho (caminho absoluto) ou endereço da internet.
+                model = if (url.startsWith("/")) java.io.File(url) else io.github.luizfns.estante.data.https(url),
                 contentDescription = "Capa de $titulo",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.matchParentSize(),
@@ -196,7 +197,7 @@ fun CartaoLivro(
     ) {
         Box {
             Capa(
-                livro.capaUrl, livro.titulo,
+                livro.imagemCapa, livro.titulo,
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(2f / 3f)
@@ -206,7 +207,6 @@ fun CartaoLivro(
                     ),
             )
             SeloStatus(livro.status, Modifier.align(Alignment.BottomStart).padding(6.dp))
-            if (livro.lc) SeloLc(Modifier.align(Alignment.TopStart).padding(6.dp))
             if (selecionado) {
                 Icon(
                     Icons.Filled.CheckCircle, "Selecionado",
@@ -229,7 +229,37 @@ fun CartaoLivro(
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         if (livro.avaliacao != null) Estrelas(livro.avaliacao, tamanho = 14.dp)
+        if (livro.lc) LinhaLc(livro)
     }
+}
+
+/** Etiqueta LC com a data e o nome do encontro, logo abaixo do livro na listagem. */
+@Composable
+fun LinhaLc(livro: Livro, modifier: Modifier = Modifier) {
+    val detalhe = textoLc(livro)
+    val passou = livro.lcData != null && livro.lcData < System.currentTimeMillis()
+    Row(modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        SeloLc()
+        if (detalhe != null) {
+            Spacer(Modifier.width(6.dp))
+            Text(
+                detalhe,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (passou) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.tertiary,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** "12/01 19:00 · Clube do livro" (a hora some quando é meia-noite, isto é, sem horário). */
+fun textoLc(livro: Livro, zona: java.time.ZoneId = java.time.ZoneId.systemDefault()): String? {
+    val data = livro.lcData?.let {
+        val t = java.time.Instant.ofEpochMilli(it).atZone(zona)
+        val dia = t.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM"))
+        if (t.hour == 0 && t.minute == 0) dia else "$dia ${t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))}"
+    }
+    return listOfNotNull(data, livro.lcNome?.trim()?.ifEmpty { null }).joinToString(" · ").ifEmpty { null }
 }
 
 /** Cartão de pasta com as capas dos primeiros livros em leque. */
@@ -274,7 +304,7 @@ fun CartaoPasta(
                     capas.indices.reversed().forEach { i ->
                         val pos = if (capas.size == 1) 2 else listOf(2, 0, 1)[i]
                         Capa(
-                            capas[i].capaUrl, capas[i].titulo,
+                            capas[i].imagemCapa, capas[i].titulo,
                             Modifier
                                 .offset(x = deslocamentos[pos])
                                 .rotate(angulos[pos])

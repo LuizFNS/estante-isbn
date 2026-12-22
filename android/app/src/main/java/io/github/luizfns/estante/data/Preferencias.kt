@@ -54,6 +54,15 @@ class Preferencias(context: Context) {
     /** Quantos livros escaneados ficam na lista abaixo da câmera. */
     val recentes: StateFlow<Int> = _recentes.asStateFlow()
 
+    private val _lcPrimeiro = MutableStateFlow(prefs.getBoolean(LC_PRIMEIRO, true))
+    /** Leituras coletivas sem data ou de hoje em diante aparecem no topo da estante. */
+    val lcPrimeiro: StateFlow<Boolean> = _lcPrimeiro.asStateFlow()
+
+    fun definirLcPrimeiro(valor: Boolean) {
+        prefs.edit().putBoolean(LC_PRIMEIRO, valor).apply()
+        _lcPrimeiro.value = valor
+    }
+
     fun definirStatusAutomatico(status: StatusLeitura?) {
         prefs.edit().putString(STATUS_AUTO, status?.name).apply()
         _statusAutomatico.value = status
@@ -124,5 +133,6 @@ class Preferencias(context: Context) {
         const val STATUS_AUTO = "status_automatico"
         const val RECENTES = "recentes_scanner"
         const val ESTILO_COMPARTILHAR = "estilo_compartilhar"
+        const val LC_PRIMEIRO = "lc_primeiro"
     }
 }

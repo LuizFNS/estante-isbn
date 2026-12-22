@@ -23,7 +23,7 @@ class Conversores {
     }
 }
 
-@Database(entities = [Livro::class, Pasta::class, LivroPasta::class], version = 4, exportSchema = true)
+@Database(entities = [Livro::class, Pasta::class, LivroPasta::class], version = 5, exportSchema = true)
 @TypeConverters(Conversores::class)
 abstract class EstanteDatabase : RoomDatabase() {
     abstract fun livroDao(): LivroDao
@@ -32,7 +32,7 @@ abstract class EstanteDatabase : RoomDatabase() {
     companion object {
         fun criar(context: Context): EstanteDatabase =
             Room.databaseBuilder(context, EstanteDatabase::class.java, "biblioteca.db")
-                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4)
+                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5)
                 .build()
 
         /** v1.1: coluna de sinopse. */
@@ -67,6 +67,15 @@ abstract class EstanteDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE livros ADD COLUMN `lc_data` INTEGER")
                 db.execSQL("ALTER TABLE livros ADD COLUMN `lc_nome` TEXT")
                 db.execSQL("ALTER TABLE livros ADD COLUMN `lc_lembrete` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** v1.8: tag interna de capa, miniatura local e data da última busca de capa. */
+        val MIGRACAO_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE livros ADD COLUMN `tem_capa` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE livros ADD COLUMN `capa_local` TEXT")
+                db.execSQL("ALTER TABLE livros ADD COLUMN `capa_verificada_em` INTEGER")
             }
         }
     }

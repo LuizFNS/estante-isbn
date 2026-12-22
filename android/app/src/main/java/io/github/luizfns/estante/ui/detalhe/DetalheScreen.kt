@@ -263,7 +263,7 @@ private fun Conteudo(
             // tocar na capa abre a escolha de capa
             Box {
                 Capa(
-                    livro.capaUrl, livro.titulo,
+                    livro.imagemCapa, livro.titulo,
                     Modifier
                         .size(width = 120.dp, height = 180.dp)
                         .clickable(onClickLabel = "Buscar capa") { vm.buscarCapas() },

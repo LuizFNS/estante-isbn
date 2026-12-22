@@ -84,6 +84,7 @@ fun AjustesScreen(vm: AjustesViewModel) {
     val modoEscuro by vm.modoEscuro.collectAsStateWithLifecycle()
     val statusAutomatico by vm.statusAutomatico.collectAsStateWithLifecycle()
     val recentes by vm.recentes.collectAsStateWithLifecycle()
+    val lcPrimeiro by vm.lcPrimeiro.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val links = LocalUriHandler.current
     val atualizador = vm.atualizador
@@ -182,6 +183,15 @@ fun AjustesScreen(vm: AjustesViewModel) {
                         ) { Text("$n") }
                     }
                 }
+            }
+
+            // ---------- Estante ----------
+            Secao("Estante") {
+                LinhaSwitch(
+                    "Leituras coletivas primeiro",
+                    "LCs sem data ou com encontro de hoje em diante ficam no topo da estante, do encontro mais próximo para o mais distante.",
+                    lcPrimeiro,
+                ) { vm.definirLcPrimeiro(it) }
             }
 
             // ---------- Atualizações ----------

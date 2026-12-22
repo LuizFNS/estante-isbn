@@ -45,18 +45,22 @@ internal object Http {
      * imagem (content-type image) e pelo menos 50×70 px. Descarta o GIF de 1 px e as miniaturas de
      * "sem imagem" que algumas bases devolvem no lugar da capa.
      */
-    fun imagemValida(url: String): Boolean = runCatching {
+    fun imagemValida(url: String): Boolean = baixarImagem(url) != null
+
+    /** Baixa a imagem da capa com as mesmas regras de [imagemValida]; null se não servir. */
+    fun baixarImagem(url: String): ByteArray? = runCatching {
         val con = abrir(https(url)).apply { instanceFollowRedirects = true }
         try {
-            if (con.responseCode != 200) return@runCatching false
-            if (con.contentType?.startsWith("image/") != true) return@runCatching false
+            if (con.responseCode != 200) return@runCatching null
+            if (con.contentType?.startsWith("image/") != true) return@runCatching null
+            val bytes = con.inputStream.use { it.readBytes() }
             val opcoes = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            con.inputStream.use { android.graphics.BitmapFactory.decodeStream(it, null, opcoes) }
-            opcoes.outWidth >= 50 && opcoes.outHeight >= 70
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opcoes)
+            bytes.takeIf { opcoes.outWidth >= 50 && opcoes.outHeight >= 70 }
         } finally {
             con.disconnect()
         }
-    }.getOrDefault(false)
+    }.getOrNull()
 
     fun codificar(texto: String): String = URLEncoder.encode(texto, "UTF-8")
 }

@@ -39,4 +39,17 @@ data class Livro(
     @ColumnInfo(name = "lc_nome") val lcNome: String? = null,
     /** Avisar com notificação quando chegar [lcData]. */
     @ColumnInfo(name = "lc_lembrete", defaultValue = "0") val lcLembrete: Boolean = false,
-)
+    /** Uso interno (v1.8): a capa foi conferida e a miniatura está salva no aparelho. */
+    @ColumnInfo(name = "tem_capa", defaultValue = "0") val temCapa: Boolean = false,
+    /** Caminho da miniatura da capa no aparelho (não vai para o backup). */
+    @ColumnInfo(name = "capa_local") val capaLocal: String? = null,
+    /** Última busca automática de capa; [CAPA_NUNCA_BUSCAR] = o usuário removeu a capa. */
+    @ColumnInfo(name = "capa_verificada_em") val capaVerificadaEm: Long? = null,
+) {
+    /** O que a tela deve mostrar: a miniatura local, se houver, senão o endereço da capa. */
+    val imagemCapa: String? get() = capaLocal ?: capaUrl
+
+    companion object {
+        const val CAPA_NUNCA_BUSCAR = Long.MAX_VALUE
+    }
+}
