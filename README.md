@@ -52,6 +52,22 @@ desconhecidas). Requer Android 8.0 ou superior.
   completam (cada campo vem da primeira fonte que o tiver). Veja
   [Fontes de consulta](#fontes-de-consulta). Se nenhuma base conhecer o ISBN,
   dá para adicionar com título e autor digitados.
+- **Visual Grimório** (v1.9, padrão): noite índigo com dourado (ou pergaminho
+  no modo claro), nas cores do ícone. No topo da estante ficam o cartão da
+  **próxima leitura coletiva** e a prateleira **Lendo agora**, com a barra de
+  progresso de cada livro. O status aparece como uma fitinha de marcador na
+  capa. A barra de baixo é flutuante, e o botão dourado ao lado dela abre o
+  scanner; segurar oferece "Buscar por nome" e "Cadastrar à mão". A tela do
+  livro tem a capa grande sobre um fundo com as cores dela, o status em cinco
+  botões e o botão "Compartilhar leitura". Quem preferir as telas antigas liga
+  **Ajustes → Aparência → Usar o layout antigo**: tudo volta exatamente como na
+  v1.8 (o tema Grimório troca para Cerejeira e volta ao desligar).
+- **Progresso da leitura** (v1.9): na tela do livro (visual Grimório), o cartão
+  "Progresso" aceita a **página atual** ou o **percentual**. Pela página, o
+  percentual é calculado com o total de páginas do livro ("61% · pág. 158 de
+  256"); sem o total, guarda só a página. O progresso aparece na prateleira
+  Lendo agora (os mais adiantados primeiro) e numa barrinha na capa dos livros
+  com status Lendo.
 - **Estante**: grade de capas. A tela mostra só o essencial:
   - a **lupa** ao lado de Livros/Pastas abre a busca (título, autor, gênero ou
     ISBN, sem diferenciar acentos), que ocupa a linha toda e empurra o resto
@@ -117,7 +133,7 @@ desconhecidas). Requer Android 8.0 ou superior.
     Na primeira vez o Android pede para permitir que o app instale atualizações.
   - **Fontes de consulta** e **Busca de capa**: liga e desliga cada base e
     guarda a chave opcional do Google Books.
-- **Aparência** (Ajustes): temas **Cerejeira**, **Pêssego**, **Natureza**,
+- **Aparência** (Ajustes): temas **Grimório** (padrão), **Cerejeira**, **Pêssego**, **Natureza**,
   **Instagram** e **Clássico** (e as cores do papel de parede no Android 12+),
   cada um com versão clara e escura; o modo pode seguir o sistema ou ficar
   fixo em claro ou escuro. Os cabeçalhos usam o degradê do tema, e os títulos
@@ -292,6 +308,7 @@ As duas partes usam a mesma tabela `livros` (o app Android tem ainda as tabelas
 | `notas` | TEXT | anotações livres |
 | `adicionado_em`, `lido_em` | data | texto ISO 8601 no desktop, milissegundos no Android |
 | `lc`, `lc_data`, `lc_nome`, `lc_lembrete` | — | só no Android (v1.5): Leitura Coletiva |
+| `pagina_atual`, `progresso` | INTEGER | só no Android (v1.9): página em que parou e percentual lido (0–100) |
 
 Livros sem ISBN usam como chave um id `SEMISBN-…`.
 
@@ -330,6 +347,8 @@ Desde a v1.3 o app também grava as pastas, que o scanner desktop ignora:
 
 e, em cada livro com Leitura Coletiva (v1.5),
 `"lc": { "data": "2027-01-15T23:00:00Z", "nome": "Clube", "lembrete": true }`.
+Desde a v1.9, os livros com progresso levam `"pagina_atual": 158` e/ou
+`"progresso": 61` (o desktop ignora).
 
 Ao importar, livros cujo ISBN já está na estante são mantidos como estão, e as
 pastas do arquivo são criadas (ou completadas, se já existirem).

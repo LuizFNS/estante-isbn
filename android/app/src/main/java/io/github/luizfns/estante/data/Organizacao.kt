@@ -31,6 +31,19 @@ object Organizacao {
         return ativas.sortedWith(compareBy(nullsLast()) { it.lcData }) + resto
     }
 
+    /**
+     * A leitura coletiva do cartão no topo da estante: o encontro mais próximo
+     * de [desde] em diante; sem nenhum marcado, a primeira LC sem data.
+     */
+    fun proximaLc(livros: List<Livro>, desde: Long): Livro? =
+        livros.filter { it.lc && it.lcData != null && it.lcData >= desde }.minByOrNull { it.lcData!! }
+            ?: livros.firstOrNull { it.lc && it.lcData == null }
+
+    /** Livros com status "Lendo" para a prateleira, os mais adiantados primeiro. */
+    fun lendoAgora(livros: List<Livro>): List<Livro> =
+        livros.filter { it.status == StatusLeitura.LENDO }
+            .sortedWith(compareByDescending<Livro> { it.percentualLido ?: -1 }.thenByDescending { it.adicionadoEm })
+
 
     /** Texto sem acentos e em minúsculas, para busca e comparação. */
     fun normalizar(s: String): String =

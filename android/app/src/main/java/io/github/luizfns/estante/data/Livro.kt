@@ -45,11 +45,25 @@ data class Livro(
     @ColumnInfo(name = "capa_local") val capaLocal: String? = null,
     /** Última busca automática de capa; [CAPA_NUNCA_BUSCAR] = o usuário removeu a capa. */
     @ColumnInfo(name = "capa_verificada_em") val capaVerificadaEm: Long? = null,
+    /** Página em que a leitura parou (v1.9). */
+    @ColumnInfo(name = "pagina_atual") val paginaAtual: Int? = null,
+    /** Percentual lido, de 0 a 100 (v1.9). Calculado pela página quando o livro tem o total de páginas. */
+    val progresso: Int? = null,
 ) {
     /** O que a tela deve mostrar: a miniatura local, se houver, senão o endereço da capa. */
     val imagemCapa: String? get() = capaLocal ?: capaUrl
 
+    /** Percentual para exibir: o gravado ou, se faltar, o calculado pela página. */
+    val percentualLido: Int?
+        get() = progresso ?: percentual(paginaAtual, paginas)
+
     companion object {
         const val CAPA_NUNCA_BUSCAR = Long.MAX_VALUE
+
+        /** Percentual (0–100) da página [pagina] num livro de [total] páginas. */
+        fun percentual(pagina: Int?, total: Int?): Int? {
+            if (pagina == null || total == null || total <= 0) return null
+            return (pagina.coerceIn(0, total) * 100 / total)
+        }
     }
 }

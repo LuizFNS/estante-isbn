@@ -4,7 +4,7 @@ Documento de referência para manter o código, os dados, o visual e os textos
 do projeto padronizados. Vale para o app Android e para o scanner desktop.
 Ao mudar uma regra descrita aqui, atualize este arquivo no mesmo commit.
 
-Versão de referência: **1.8.0** (versionCode 10, banco Room versão 5).
+Versão de referência: **1.9.0** (versionCode 11, banco Room versão 6).
 
 **Nome:** o app se chama **MyGrimoire** (antes "Estante ISBN"). O nome aparece no
 `app_name`, na assinatura da imagem de compartilhar, na pasta de imagens salvas,
@@ -117,6 +117,8 @@ importar). Testes em `desktop/tests` (pytest).
 | `tem_capa` | INTEGER 0/1 | **uso interno, não aparece na tela**: capa conferida e miniatura salva (seção 4.3) |
 | `capa_local` | TEXT | caminho da miniatura em `files/capas/`; não vai para o backup JSON |
 | `capa_verificada_em` | INTEGER (ms) | última busca de capa; `Long.MAX_VALUE` (`CAPA_NUNCA_BUSCAR`) = o usuário removeu a capa |
+| `pagina_atual` | INTEGER | página em que a leitura parou (v1.9, seção 4.8) |
+| `progresso` | INTEGER 0–100 | percentual lido (v1.9); calculado pela página quando há o total de páginas |
 
 ### 3.2 Status de leitura
 
@@ -149,6 +151,7 @@ Formato documentado no README ("Formato de exportação"). Regras:
 - Os campos em `snake_case` são iguais às colunas.
 - `pastas` é um array de `{nome, livros:[isbn]}`.
 - `lc` é um objeto opcional `{data, nome, lembrete}`.
+- `pagina_atual` e `progresso` (v1.9) só aparecem quando preenchidos; na importação, valores fora da faixa são descartados.
 - A importação **não sobrescreve** livros que já existem, aceita o antigo `barcodes.json` e reagenda os lembretes.
 - Mudou o formato? Mantenha a leitura dos formatos antigos e atualize `ExportacaoJsonTest`.
 
@@ -213,6 +216,17 @@ Formato documentado no README ("Formato de exportação"). Regras:
 - **Na listagem**, o `CartaoLivro` mostra `LinhaLc`: o selo "LC" com a data/hora e o nome (`textoLc`: "12/01 19:30 · Clube"; sem a hora quando o horário é meia-noite). A cor é `tertiary` para encontros futuros e `onSurfaceVariant` para os que já passaram.
 - **Prioridade (configurável, `lc_primeiro`, ligada por padrão):** na estante, as LCs sem data ou com encontro a partir do início do dia de hoje vêm primeiro, da data mais próxima para a mais distante e depois as sem data. O resto segue a ordenação escolhida (`Organizacao.priorizarLc`).
 
+### 4.8 Progresso da leitura
+
+- O leitor informa **a página** ou **o percentual** (`EntradaProgresso.Pagina` / `.Percentual`), no `DialogoProgresso`.
+- `LivroRepository.calcularProgresso` decide o que gravar:
+  - pela página: a página (limitada a 0…total) e o percentual calculado, se o livro tiver `paginas`; senão, só a página;
+  - pelo percentual: o percentual (0–100) e a página nula;
+  - "Limpar": os dois nulos.
+- Na tela, use `Livro.percentualLido` (o gravado ou, se faltar, o calculado pela página) e `textoProgresso` ("61% · pág. 158 de 256").
+- A gravação é um UPDATE só dessas duas colunas (`definirProgresso`). Mudar o status **não** mexe no progresso.
+- O cartão "Progresso" aparece na tela do livro (layout Grimório) quando o status é Lendo ou Pausado, ou quando já há progresso.
+
 ### 4.7 Atualizações
 
 `Atualizador` consulta a última release de `LuizFNS/estante-isbn`, compara com
@@ -259,7 +273,7 @@ Regras:
 
 ### 7.1 Temas
 
-`Tema`: **Cerejeira** (padrão), **Pêssego**, **Natureza**, **Instagram**,
+`Tema`: **Grimório** (padrão desde a v1.9), **Cerejeira**, **Pêssego**, **Natureza**, **Instagram**,
 **Clássico** e **Do sistema** (cores dinâmicas no Android 12+). Cada um tem
 versão clara e escura; `ModoEscuro` = Automático / Claro / Escuro.
 
@@ -270,6 +284,7 @@ Cada `Paleta` (`ui/theme/Temas.kt`) define:
 
 | Tema | Primária (claro) | Fundo (claro) | Degradê (claro) |
 |---|---|---|---|
+| Grimório | `#8A5A10` (escuro: `#E8B954`) | `#F4ECDA` (escuro: `#15102A`) | `#EBD9AE → #F1E4C6 → #F4ECDA` (escuro: `#4A1F45 → #261A44 → #15102A`) |
 | Cerejeira | `#B4386B` | `#FFF7F9` | `#FFC6D9 → #FFE4EC → #FFF7F9` |
 | Pêssego | `#B5562D` | `#FFF8F4` | `#FFC9A8 → #FFE3D2 → #FFF8F4` |
 | Natureza | `#3F6B3A` | `#F7FAF0` | `#C3E6B4 → #E2F1D8 → #F7FAF0` |
@@ -280,6 +295,7 @@ Regras:
 - **Nunca use cor fixa em tela.** Use `MaterialTheme.colorScheme.*` ou `LocalEstilo.current`. Há duas exceções:
   - as estrelas de avaliação (âmbar);
   - a imagem de compartilhar, que tem paleta própria (seção 8).
+- No Grimório, as superfícies são definidas à mão (índigo no escuro, papel no claro) em vez de tingidas pela primária, e o `error` do escuro é `#FF7A6E`, para "Abandonado" não se confundir com o rosé de "Quero ler".
 - Tema novo = nova `Paleta` em `Temas.kt`, entrada em `Tema` com rótulo e descrição, e a linha na tabela acima.
 
 ### 7.2 Tipografia
@@ -320,7 +336,7 @@ Espaçamentos (múltiplos de 4 dp):
 
 Toda tela segue esta ordem de importância:
 
-1. **Ação principal da tela:** visível, como botão grande ou FAB ("Adicionar" na estante, "Compartilhar"/"Salvar" no compartilhamento).
+1. **Ação principal da tela:** visível, como botão grande ou FAB ("Adicionar" na estante clássica, o botão dourado de escanear no layout Grimório, "Compartilhar leitura" no livro, "Compartilhar"/"Salvar" no compartilhamento).
 2. **Ações frequentes:** no máximo **2 ícones** no cabeçalho (ex.: no livro, Compartilhar e Editar).
 3. **Ações ocasionais:** no menu **⋮** (`MoreVert`).
 4. **Ações raras ou agrupáveis:** em **submenus** dentro do ⋮, com `›` (`KeyboardArrowRight`) e item "voltar" no topo (`VoltarSubmenu`). Exemplos: "Organizar pastas" e "Backup".
@@ -384,6 +400,21 @@ direcionais). Significados fixos:
 | `FileUpload` / `FileDownload` | Exportar / Importar |
 | `Close` | Fechar ou cancelar |
 
+### 7.7 Layouts: Grimório (padrão) e clássico
+
+Desde a v1.9 há dois layouts. O clássico é o da v1.8 e **não deve mudar**: é a
+opção de quem prefere as telas antigas (Ajustes → Aparência → "Usar o layout
+antigo", preferência `layout_classico`).
+
+- `EstanteTheme(layoutNovo = …)` expõe `LocalLayoutNovo`. As telas que diferem leem esse valor e escolhem o ramo; o resto (ViewModels, diálogos, menus) é compartilhado.
+- Ligar o clássico troca o tema Grimório por Cerejeira; desligar faz o inverso. Outros temas ficam como estão (`AjustesViewModel.definirLayoutClassico`).
+- **Onde os layouts diferem:**
+  - **Barra de baixo:** pílula flutuante (Estante, Estatísticas, Ajustes) + botão dourado redondo de escanear (`BarraGrimorio`). Toque abre o scanner; toque longo abre "Escanear código", "Buscar por nome" e "Cadastrar à mão". Não há o botão "Adicionar".
+  - **Estante:** `CabecalhoGrimorio` (✦ MYGRIMOIRE, título grande, lupa tonal e ⋮). Rolam junto com a grade: `CartaoProximaLc` (`Organizacao.proximaLc`), `PrateleiraLendo` (`Organizacao.lendoAgora`), `AbasGrimorio` (Livros/Pastas + Filtros) e os `ChipGrimorio` com o ponto da cor do status. O livro é o `CartaoLivroGrimorio`: a fita de marcador no canto mostra o status e, se Lendo, uma barra de progresso na capa.
+  - **Livro:** capa grande sobre ela mesma desfocada (blur no Android 12+), status em `SeletorStatusGrimorio`, `CartaoProgresso`, LC, anotações em cartão e "Compartilhar leitura" fixo embaixo. A barra de cima é transparente e ganha fundo ao rolar.
+- **Cor de cada status no Grimório** (`corStatus`): Lido `primary`, Lendo `tertiary`, Quero ler `secondary`, Pausado `outline`, Abandonado `error`.
+- Os componentes do Grimório ficam em `ui/componentes/Grimorio.kt`, e o layout clássico não usa nenhum deles.
+
 ---
 
 ## 8. Imagem de compartilhamento
@@ -421,7 +452,8 @@ Desenhada com `android.graphics` (`GeradorImagem.gerar`). Não depende de uma te
 | `fontes` / `fontes_capa` | fontes de dados e de capa ativas (todas por padrão) |
 | `chave_google_books` | chave opcional do Google Books |
 | `verificar_atualizacao` | procurar versão nova ao abrir (padrão: sim) |
-| `tema` / `modo_escuro` | aparência |
+| `tema` / `modo_escuro` | aparência (tema padrão: Grimório) |
+| `layout_classico` | usar o layout da v1.8 (padrão: não) |
 | `status_automatico` | status do escaneamento rápido (nulo = desligado) |
 | `recentes_scanner` | tamanho da lista de recentes (padrão 10) |
 | `estilo_compartilhar` | último fundo da imagem |

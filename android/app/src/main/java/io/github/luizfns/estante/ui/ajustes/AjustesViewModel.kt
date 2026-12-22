@@ -48,6 +48,19 @@ class AjustesViewModel(
     fun definirLcPrimeiro(v: Boolean) = preferencias.definirLcPrimeiro(v)
 
     fun definirTema(t: Tema) = preferencias.definirTema(t)
+
+    val layoutClassico: StateFlow<Boolean> = preferencias.layoutClassico
+
+    /**
+     * Troca o layout e leva junto o tema de cada um, para o clássico voltar
+     * exatamente como era: Grimório ↔ Cerejeira. Outro tema escolhido fica como está.
+     */
+    fun definirLayoutClassico(classico: Boolean) {
+        preferencias.definirLayoutClassico(classico)
+        val tema = preferencias.tema.value
+        if (classico && tema == Tema.GRIMORIO) preferencias.definirTema(Tema.CEREJEIRA)
+        if (!classico && tema == Tema.CEREJEIRA) preferencias.definirTema(Tema.GRIMORIO)
+    }
     fun definirModoEscuro(m: ModoEscuro) = preferencias.definirModoEscuro(m)
 
     fun ativarFonteCapa(fonte: FonteCapa, ativa: Boolean) = preferencias.ativarFonteCapa(fonte, ativa)

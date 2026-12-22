@@ -1,0 +1,290 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 6,
+    "identityHash": "ceb6ee04bf6aa7959013d9336dce18b4",
+    "entities": [
+      {
+        "tableName": "livros",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`isbn` TEXT NOT NULL, `titulo` TEXT NOT NULL, `autor` TEXT NOT NULL, `editora` TEXT, `ano` INTEGER, `paginas` INTEGER, `generos` TEXT NOT NULL, `capa_url` TEXT, `sinopse` TEXT, `status` TEXT NOT NULL, `avaliacao` INTEGER, `notas` TEXT, `adicionado_em` INTEGER NOT NULL, `lido_em` INTEGER, `lc` INTEGER NOT NULL DEFAULT 0, `lc_data` INTEGER, `lc_nome` TEXT, `lc_lembrete` INTEGER NOT NULL DEFAULT 0, `tem_capa` INTEGER NOT NULL DEFAULT 0, `capa_local` TEXT, `capa_verificada_em` INTEGER, `pagina_atual` INTEGER, `progresso` INTEGER, PRIMARY KEY(`isbn`))",
+        "fields": [
+          {
+            "fieldPath": "isbn",
+            "columnName": "isbn",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titulo",
+            "columnName": "titulo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "autor",
+            "columnName": "autor",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "editora",
+            "columnName": "editora",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ano",
+            "columnName": "ano",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "paginas",
+            "columnName": "paginas",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "generos",
+            "columnName": "generos",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capaUrl",
+            "columnName": "capa_url",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "sinopse",
+            "columnName": "sinopse",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "avaliacao",
+            "columnName": "avaliacao",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "notas",
+            "columnName": "notas",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "adicionadoEm",
+            "columnName": "adicionado_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lidoEm",
+            "columnName": "lido_em",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "lc",
+            "columnName": "lc",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "lcData",
+            "columnName": "lc_data",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "lcNome",
+            "columnName": "lc_nome",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "lcLembrete",
+            "columnName": "lc_lembrete",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "temCapa",
+            "columnName": "tem_capa",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "capaLocal",
+            "columnName": "capa_local",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "capaVerificadaEm",
+            "columnName": "capa_verificada_em",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "paginaAtual",
+            "columnName": "pagina_atual",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "progresso",
+            "columnName": "progresso",
+            "affinity": "INTEGER",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "isbn"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_livros_status",
+            "unique": false,
+            "columnNames": [
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livros_status` ON `${TABLE_NAME}` (`status`)"
+          },
+          {
+            "name": "index_livros_autor",
+            "unique": false,
+            "columnNames": [
+              "autor"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livros_autor` ON `${TABLE_NAME}` (`autor`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "pastas",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nome` TEXT NOT NULL, `criada_em` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nome",
+            "columnName": "nome",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criadaEm",
+            "columnName": "criada_em",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_pastas_nome",
+            "unique": true,
+            "columnNames": [
+              "nome"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_pastas_nome` ON `${TABLE_NAME}` (`nome`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "livro_pasta",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`pasta_id` INTEGER NOT NULL, `isbn` TEXT NOT NULL, PRIMARY KEY(`pasta_id`, `isbn`), FOREIGN KEY(`pasta_id`) REFERENCES `pastas`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`isbn`) REFERENCES `livros`(`isbn`) ON UPDATE CASCADE ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "pastaId",
+            "columnName": "pasta_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isbn",
+            "columnName": "isbn",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "pasta_id",
+            "isbn"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_livro_pasta_isbn",
+            "unique": false,
+            "columnNames": [
+              "isbn"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_livro_pasta_isbn` ON `${TABLE_NAME}` (`isbn`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "pastas",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "pasta_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "livros",
+            "onDelete": "CASCADE",
+            "onUpdate": "CASCADE",
+            "columns": [
+              "isbn"
+            ],
+            "referencedColumns": [
+              "isbn"
+            ]
+          }
+        ]
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ceb6ee04bf6aa7959013d9336dce18b4')"
+    ]
+  }
+}

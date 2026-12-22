@@ -23,7 +23,7 @@ class Conversores {
     }
 }
 
-@Database(entities = [Livro::class, Pasta::class, LivroPasta::class], version = 5, exportSchema = true)
+@Database(entities = [Livro::class, Pasta::class, LivroPasta::class], version = 6, exportSchema = true)
 @TypeConverters(Conversores::class)
 abstract class EstanteDatabase : RoomDatabase() {
     abstract fun livroDao(): LivroDao
@@ -32,7 +32,7 @@ abstract class EstanteDatabase : RoomDatabase() {
     companion object {
         fun criar(context: Context): EstanteDatabase =
             Room.databaseBuilder(context, EstanteDatabase::class.java, "biblioteca.db")
-                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5)
+                .addMigrations(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6)
                 .build()
 
         /** v1.1: coluna de sinopse. */
@@ -76,6 +76,14 @@ abstract class EstanteDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE livros ADD COLUMN `tem_capa` INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE livros ADD COLUMN `capa_local` TEXT")
                 db.execSQL("ALTER TABLE livros ADD COLUMN `capa_verificada_em` INTEGER")
+            }
+        }
+
+        /** v1.9: progresso da leitura (página atual e percentual). */
+        val MIGRACAO_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE livros ADD COLUMN `pagina_atual` INTEGER")
+                db.execSQL("ALTER TABLE livros ADD COLUMN `progresso` INTEGER")
             }
         }
     }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** Paletas do app (as cores ficam em ui/theme/Temas.kt). */
 enum class Tema(val rotulo: String, val descricao: String) {
+    GRIMORIO("Grimório", "Noite índigo e dourado; pergaminho no modo claro"),
     CEREJEIRA("Cerejeira", "Rosa sakura e tons de casca"),
     PESSEGO("Pêssego", "Pêssego, coral e mel"),
     NATUREZA("Natureza", "Verde folha e madeira"),
@@ -38,7 +39,7 @@ class Preferencias(context: Context) {
     private val _verificarAoAbrir = MutableStateFlow(prefs.getBoolean(VERIFICAR, true))
     val verificarAoAbrir: StateFlow<Boolean> = _verificarAoAbrir.asStateFlow()
 
-    private val _tema = MutableStateFlow(lerEnum(TEMA, Tema.CEREJEIRA))
+    private val _tema = MutableStateFlow(lerEnum(TEMA, Tema.GRIMORIO))
     val tema: StateFlow<Tema> = _tema.asStateFlow()
 
     private val _modoEscuro = MutableStateFlow(lerEnum(MODO_ESCURO, ModoEscuro.SISTEMA))
@@ -57,6 +58,15 @@ class Preferencias(context: Context) {
     private val _lcPrimeiro = MutableStateFlow(prefs.getBoolean(LC_PRIMEIRO, true))
     /** Leituras coletivas sem data ou de hoje em diante aparecem no topo da estante. */
     val lcPrimeiro: StateFlow<Boolean> = _lcPrimeiro.asStateFlow()
+
+    private val _layoutClassico = MutableStateFlow(prefs.getBoolean(LAYOUT_CLASSICO, false))
+    /** true = telas da v1.8 (cabeçalho em degradê, botão Adicionar, aba Escanear), sem mudanças. */
+    val layoutClassico: StateFlow<Boolean> = _layoutClassico.asStateFlow()
+
+    fun definirLayoutClassico(valor: Boolean) {
+        prefs.edit().putBoolean(LAYOUT_CLASSICO, valor).apply()
+        _layoutClassico.value = valor
+    }
 
     fun definirLcPrimeiro(valor: Boolean) {
         prefs.edit().putBoolean(LC_PRIMEIRO, valor).apply()
@@ -134,5 +144,6 @@ class Preferencias(context: Context) {
         const val RECENTES = "recentes_scanner"
         const val ESTILO_COMPARTILHAR = "estilo_compartilhar"
         const val LC_PRIMEIRO = "lc_primeiro"
+        const val LAYOUT_CLASSICO = "layout_classico"
     }
 }

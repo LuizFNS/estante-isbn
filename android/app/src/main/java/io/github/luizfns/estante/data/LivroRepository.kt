@@ -121,6 +121,16 @@ class LivroRepository(
     }
 
     companion object {
+        /** Página e percentual a gravar; páginas além do total viram o total. */
+        fun calcularProgresso(entrada: EntradaProgresso?, totalPaginas: Int?): Pair<Int?, Int?> = when (entrada) {
+            null -> null to null
+            is EntradaProgresso.Pagina -> {
+                val p = entrada.pagina.coerceAtLeast(0).let { if (totalPaginas != null && totalPaginas > 0) it.coerceAtMost(totalPaginas) else it }
+                p to Livro.percentual(p, totalPaginas)
+            }
+            is EntradaProgresso.Percentual -> null to entrada.valor.coerceIn(0, 100)
+        }
+
         /** Intervalo entre duas buscas automáticas de capa para o mesmo livro. */
         const val ESPERA_CAPA = 7L * 24 * 60 * 60 * 1000
 
@@ -162,6 +172,16 @@ class LivroRepository(
         val atual = dao.obter(isbn) ?: return@withTransaction
         val lidoEm = if (status != StatusLeitura.LIDO) null else atual.lidoEm ?: System.currentTimeMillis()
         dao.definirStatus(isbn, status.name, lidoEm)
+    }
+
+    /**
+     * Progresso da leitura, pela página ou pelo percentual (o outro fica nulo).
+     * Pela página, o percentual é calculado quando o livro tem o total de páginas.
+     */
+    suspend fun definirProgresso(isbn: String, entrada: EntradaProgresso?) = db.withTransaction {
+        val atual = dao.obter(isbn) ?: return@withTransaction
+        val (pagina, pct) = calcularProgresso(entrada, atual.paginas)
+        dao.definirProgresso(isbn, pagina, pct)
     }
 
     suspend fun avaliar(isbn: String, nota: Int?) = dao.definirAvaliacao(isbn, nota?.coerceIn(1, 5))
@@ -293,4 +313,10 @@ class LivroRepository(
             novos
         }.also { reagendarLembretes() }
     }
+}
+
+/** Como o leitor informou o progresso. */
+sealed interface EntradaProgresso {
+    data class Pagina(val pagina: Int) : EntradaProgresso
+    data class Percentual(val valor: Int) : EntradaProgresso
 }

@@ -53,6 +53,8 @@ class DetalheViewModel(private val repo: LivroRepository, estado: SavedStateHand
     /** Marca/atualiza a Leitura Coletiva (e agenda o aviso). */
     fun definirLc(lc: Boolean, data: Long? = null, nome: String? = null, lembrete: Boolean = false) =
         viewModelScope.launch { repo.definirLc(isbn, lc, data, nome, lembrete) }
+    fun definirProgresso(entrada: io.github.luizfns.estante.data.EntradaProgresso?) =
+        viewModelScope.launch { repo.definirProgresso(isbn, entrada) }
     fun avaliar(nota: Int?) = viewModelScope.launch { repo.avaliar(isbn, nota) }
     fun salvarNotas(texto: String) = viewModelScope.launch { repo.anotar(isbn, texto) }
 

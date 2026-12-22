@@ -39,6 +39,9 @@ object ExportacaoJson {
                     .put("adicionado_em", iso(l.adicionadoEm))
                     .put("lido_em", l.lidoEm?.let(::iso) ?: JSONObject.NULL)
                     .apply {
+                        // Progresso (v1.9); o desktop ignora
+                        l.paginaAtual?.let { put("pagina_atual", it) }
+                        l.progresso?.let { put("progresso", it) }
                         // Leitura Coletiva (v1.5); o desktop ignora
                         if (l.lc) put(
                             "lc",
@@ -110,6 +113,8 @@ object ExportacaoJson {
             lcData = lc?.let { data(it.texto("data")) },
             lcNome = lc?.texto("nome"),
             lcLembrete = lc?.optBoolean("lembrete") ?: false,
+            paginaAtual = o.inteiro("pagina_atual")?.takeIf { it >= 0 },
+            progresso = o.inteiro("progresso")?.takeIf { it in 0..100 },
         )
     }
 

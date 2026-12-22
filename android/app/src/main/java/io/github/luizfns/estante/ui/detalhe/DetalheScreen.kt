@@ -68,6 +68,23 @@ import io.github.luizfns.estante.ui.componentes.DialogoPastas
 import io.github.luizfns.estante.ui.componentes.Capa
 import io.github.luizfns.estante.ui.componentes.Estrelas
 import io.github.luizfns.estante.ui.scanner.SeletorStatus
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextAlign
+import io.github.luizfns.estante.data.StatusLeitura
+import io.github.luizfns.estante.ui.componentes.RotuloGrimorio
+import io.github.luizfns.estante.ui.componentes.SeletorStatusGrimorio
+import io.github.luizfns.estante.ui.theme.LocalLayoutNovo
+import androidx.compose.animation.core.animateFloatAsState
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -115,7 +132,100 @@ fun DetalheScreen(
         if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) compartilhar("STATUS")
     }
 
-    Scaffold(
+    var editarProgresso by rememberSaveable { mutableStateOf(false) }
+    val menuMais: @Composable () -> Unit = {
+        // ações menos usadas ficam no menu
+        Box {
+            IconButton(onClick = { menu = true }, enabled = ui is DetalheUi.Pronto) {
+                Icon(Icons.Filled.MoreVert, "Mais opções")
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Buscar capa") },
+                    leadingIcon = { Icon(Icons.Filled.Image, null) },
+                    onClick = { menu = false; vm.buscarCapas() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Completar dados pelas fontes") },
+                    leadingIcon = { Icon(Icons.Filled.CloudDownload, null) },
+                    enabled = !completando,
+                    onClick = { menu = false; vm.completarDados() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Compartilhar anotação") },
+                    leadingIcon = { Icon(Icons.Filled.FormatQuote, null) },
+                    onClick = { menu = false; compartilhar("NOTA") },
+                )
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text("Remover da estante", color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
+                    onClick = { menu = false; confirmarRemocao = true },
+                )
+            }
+        }
+    }
+
+    if (LocalLayoutNovo.current) {
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            bottomBar = {
+                if (ui is DetalheUi.Pronto) {
+                    Button(
+                        onClick = { compartilhar("STATUS") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .height(52.dp),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Icon(Icons.Filled.Share, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Compartilhar leitura", style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            },
+        ) { padding ->
+            val rolagem = rememberScrollState()
+            // A barra de cima ganha fundo assim que o conteúdo começa a passar por baixo dela.
+            val fundoBarra by animateFloatAsState(if (rolagem.value > 24) 0.95f else 0f, label = "fundoBarra")
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                when (val estado = ui) {
+                    is DetalheUi.Pronto -> ConteudoGrimorio(
+                        estado, vm, rolagem,
+                        abrirGrupo = abrirGrupo,
+                        abrirPasta = abrirPasta,
+                        escolherPastas = { escolherPastas = true },
+                        ligarLc = {
+                            if (!estado.livro.lc) vm.definirLc(true)
+                            configurarLc = true
+                        },
+                        editarProgresso = { editarProgresso = true },
+                    )
+                    else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+                // Barra transparente por cima do fundo com as cores da capa.
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background.copy(alpha = fundoBarra))
+                        .padding(horizontal = 4.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = voltar) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Voltar") }
+                    Spacer(Modifier.weight(1f))
+                    if (completando) {
+                        CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
+                    }
+                    IconButton(onClick = editar, enabled = ui is DetalheUi.Pronto) {
+                        Icon(Icons.Filled.Edit, "Editar informações")
+                    }
+                    menuMais()
+                }
+            }
+        }
+    } else Scaffold(
         topBar = {
             TopAppBar(
                 title = {},
@@ -132,36 +242,7 @@ fun DetalheScreen(
                     if (completando) {
                         CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
                     }
-                    // ações menos usadas ficam no menu
-                    Box {
-                        IconButton(onClick = { menu = true }, enabled = ui is DetalheUi.Pronto) {
-                            Icon(Icons.Filled.MoreVert, "Mais opções")
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("Buscar capa") },
-                                leadingIcon = { Icon(Icons.Filled.Image, null) },
-                                onClick = { menu = false; vm.buscarCapas() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Completar dados pelas fontes") },
-                                leadingIcon = { Icon(Icons.Filled.CloudDownload, null) },
-                                enabled = !completando,
-                                onClick = { menu = false; vm.completarDados() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Compartilhar anotação") },
-                                leadingIcon = { Icon(Icons.Filled.FormatQuote, null) },
-                                onClick = { menu = false; compartilhar("NOTA") },
-                            )
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { Text("Remover da estante", color = MaterialTheme.colorScheme.error) },
-                                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                                onClick = { menu = false; confirmarRemocao = true },
-                            )
-                        }
-                    }
+                    menuMais()
                 },
             )
         },
@@ -218,6 +299,14 @@ fun DetalheScreen(
                 escolherPastas = false
             },
             aoCancelar = { escolherPastas = false },
+        )
+    }
+
+    if (editarProgresso && pronto != null) {
+        DialogoProgresso(
+            livro = pronto.livro,
+            aoSalvar = { vm.definirProgresso(it); editarProgresso = false },
+            aoCancelar = { editarProgresso = false },
         )
     }
 
@@ -404,6 +493,194 @@ private fun Conteudo(
             )
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/**
+ * Tela do livro no layout Grimório: capa grande sobre um fundo com as cores dela,
+ * status em cinco botões, progresso, LC e anotações em cartões.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ConteudoGrimorio(
+    estado: DetalheUi.Pronto,
+    vm: DetalheViewModel,
+    rolagem: androidx.compose.foundation.ScrollState,
+    abrirGrupo: (Agrupamento, String) -> Unit,
+    abrirPasta: (Long) -> Unit,
+    escolherPastas: () -> Unit,
+    ligarLc: () -> Unit,
+    editarProgresso: () -> Unit,
+) {
+    val livro = estado.livro
+    val cores = MaterialTheme.colorScheme
+    var notas by rememberSaveable(livro.isbn) { mutableStateOf(livro.notas.orEmpty()) }
+    val formato = remember {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault())
+    }
+    fun data(millis: Long) = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).format(formato)
+
+    Column(Modifier.fillMaxSize().verticalScroll(rolagem)) {
+        Box(Modifier.fillMaxWidth()) {
+            // Fundo: a própria capa, desfocada (Android 12+) e apagada num degradê até o fundo da tela.
+            Box(Modifier.matchParentSize().clipToBounds()) {
+                Capa(
+                    livro.imagemCapa, livro.titulo,
+                    Modifier.fillMaxSize().blur(36.dp).alpha(0.45f),
+                    sombra = 0.dp,
+                )
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.verticalGradient(listOf(cores.secondaryContainer.copy(alpha = 0.55f), cores.background))
+                    )
+                )
+            }
+            Column(
+                Modifier.fillMaxWidth().padding(top = 56.dp, start = 24.dp, end = 24.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Capa(
+                    livro.imagemCapa, livro.titulo,
+                    Modifier
+                        .size(width = 150.dp, height = 225.dp)
+                        .clickable(onClickLabel = "Buscar capa") { vm.buscarCapas() },
+                    sombra = 16.dp,
+                )
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    livro.titulo, style = MaterialTheme.typography.headlineMedium,
+                    textAlign = TextAlign.Center,
+                )
+                Organizacao.autores(livro).forEach { a ->
+                    Text(
+                        a, style = MaterialTheme.typography.titleSmall,
+                        color = cores.primary,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .clickable(onClickLabel = "Ver livros de $a") { abrirGrupo(Agrupamento.AUTOR, a) },
+                    )
+                }
+                val meta = listOfNotNull(
+                    livro.ano?.toString(),
+                    livro.paginas?.let { "$it págs." },
+                    livro.editora,
+                )
+                if (meta.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                        meta.forEach {
+                            Text(
+                                it, style = MaterialTheme.typography.labelMedium,
+                                color = cores.onSurfaceVariant,
+                                modifier = Modifier
+                                    .border(1.dp, cores.primary.copy(alpha = 0.25f), RoundedCornerShape(50))
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Estrelas(livro.avaliacao, tamanho = 30.dp, aoMudar = vm::avaliar)
+            }
+        }
+
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SeletorStatusGrimorio(livro.status, vm::mudarStatus)
+
+            val mostrarProgresso = livro.status == StatusLeitura.LENDO || livro.status == StatusLeitura.PAUSADO ||
+                livro.paginaAtual != null || livro.progresso != null
+            if (mostrarProgresso) CartaoProgresso(livro, editarProgresso)
+
+            if (livro.lc) {
+                CartaoLc(livro, aoConfigurar = ligarLc)
+            } else {
+                AssistChip(
+                    onClick = ligarLc,
+                    label = { Text("LC · Leitura coletiva") },
+                    leadingIcon = { Icon(Icons.Filled.Groups, null, Modifier.size(18.dp)) },
+                )
+            }
+
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(cores.surfaceContainer, MaterialTheme.shapes.medium)
+                    .border(1.dp, cores.primary.copy(alpha = 0.2f), MaterialTheme.shapes.medium)
+                    .padding(14.dp),
+            ) {
+                RotuloGrimorio("Anotações")
+                OutlinedTextField(
+                    value = notas,
+                    onValueChange = { notas = it },
+                    placeholder = { Text("Citações, impressões, quem emprestou…") },
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        fontFamily = MaterialTheme.typography.titleLarge.fontFamily,
+                        fontStyle = FontStyle.Italic,
+                    ),
+                    minLines = 3,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = cores.primary.copy(alpha = 0.5f),
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (notas != livro.notas.orEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = { notas = livro.notas.orEmpty() }) { Text("Descartar") }
+                        TextButton(onClick = { vm.salvarNotas(notas) }) { Text("Salvar anotações") }
+                    }
+                }
+            }
+
+            if (livro.generos.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    livro.generos.forEach { g ->
+                        AssistChip(onClick = { abrirGrupo(Agrupamento.GENERO, g) }, label = { Text(g) })
+                    }
+                }
+            }
+
+            Column {
+                RotuloGrimorio("Pastas")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    estado.pastasDoLivro.forEach { p ->
+                        InputChip(
+                            selected = true,
+                            onClick = { abrirPasta(p.id) },
+                            label = { Text(p.nome) },
+                            leadingIcon = { Icon(Icons.Filled.Folder, null, Modifier.size(InputChipDefaults.IconSize)) },
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Filled.Close, "Tirar de ${p.nome}",
+                                    Modifier.size(InputChipDefaults.IconSize).clickable { vm.tirarDaPasta(p.id) },
+                                )
+                            },
+                        )
+                    }
+                    AssistChip(
+                        onClick = escolherPastas,
+                        label = { Text("Adicionar à pasta") },
+                        leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)) },
+                    )
+                }
+            }
+        }
+
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            livro.sinopse?.let { Sinopse(it) }
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider()
+            Spacer(Modifier.height(8.dp))
+            val rodape = listOfNotNull(
+                "Adicionado em ${data(livro.adicionadoEm)}",
+                livro.lidoEm?.let { "Lido em ${data(it)}" },
+                io.github.luizfns.estante.util.Isbn.rotulo(livro.isbn),
+            )
+            rodape.forEach {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = cores.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
 

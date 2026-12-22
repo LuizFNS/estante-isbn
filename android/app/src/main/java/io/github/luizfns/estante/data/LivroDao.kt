@@ -67,6 +67,9 @@ interface LivroDao {
         sinopse: String?,
     )
 
+    @Query("UPDATE livros SET pagina_atual = :pagina, progresso = :progresso WHERE isbn = :isbn")
+    suspend fun definirProgresso(isbn: String, pagina: Int?, progresso: Int?)
+
     @Query("UPDATE livros SET lc = :lc, lc_data = :data, lc_nome = :nome, lc_lembrete = :lembrete WHERE isbn = :isbn")
     suspend fun definirLc(isbn: String, lc: Boolean, data: Long?, nome: String?, lembrete: Boolean)
 

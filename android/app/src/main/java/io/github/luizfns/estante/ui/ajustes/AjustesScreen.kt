@@ -1,5 +1,7 @@
 package io.github.luizfns.estante.ui.ajustes
 
+import androidx.compose.foundation.selection.toggleable
+
 import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -85,6 +87,7 @@ fun AjustesScreen(vm: AjustesViewModel) {
     val statusAutomatico by vm.statusAutomatico.collectAsStateWithLifecycle()
     val recentes by vm.recentes.collectAsStateWithLifecycle()
     val lcPrimeiro by vm.lcPrimeiro.collectAsStateWithLifecycle()
+    val layoutClassico by vm.layoutClassico.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val links = LocalUriHandler.current
     val atualizador = vm.atualizador
@@ -116,6 +119,13 @@ fun AjustesScreen(vm: AjustesViewModel) {
         ) {
             // ---------- Aparência ----------
             Secao("Aparência") {
+                LinhaSwitch(
+                    "Usar o layout antigo",
+                    "Volta às telas da versão 1.8: cabeçalho em degradê, botão Adicionar e aba Escanear. " +
+                        "O tema Grimório troca para Cerejeira (e volta ao desligar).",
+                    layoutClassico,
+                ) { vm.definirLayoutClassico(it) }
+                Spacer(Modifier.height(12.dp))
                 Text("Tema", style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 Row(
@@ -412,7 +422,12 @@ private fun Secao(titulo: String, conteudo: @Composable () -> Unit) {
 @Composable
 private fun LinhaSwitch(titulo: String, descricao: String, marcado: Boolean, aoMudar: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp),
+        // A linha inteira liga e desliga, não só o interruptor.
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .toggleable(value = marcado, role = androidx.compose.ui.semantics.Role.Switch, onValueChange = aoMudar)
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -423,7 +438,7 @@ private fun LinhaSwitch(titulo: String, descricao: String, marcado: Boolean, aoM
             )
         }
         Spacer(Modifier.width(12.dp))
-        Switch(checked = marcado, onCheckedChange = aoMudar)
+        Switch(checked = marcado, onCheckedChange = null)
     }
 }
 

@@ -55,6 +55,9 @@ data class BibliotecaUi(
     val automaticas: List<Grupo> = emptyList(),
     val todasPastas: List<Pasta> = emptyList(),
     val carregando: Boolean = true,
+    /** Layout Grimório: cartão da próxima LC e prateleira "Lendo agora" (sem filtros). */
+    val proximaLc: Livro? = null,
+    val lendo: List<Livro> = emptyList(),
 )
 
 class BibliotecaViewModel(
@@ -110,6 +113,8 @@ class BibliotecaViewModel(
             automaticas = Organizacao.agrupar(todos, agrup),
             todasPastas = pastas,
             carregando = false,
+            proximaLc = Organizacao.proximaLc(todos, inicioDeHoje()),
+            lendo = Organizacao.lendoAgora(todos),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BibliotecaUi())
 

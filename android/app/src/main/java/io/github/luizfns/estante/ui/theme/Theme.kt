@@ -39,6 +39,9 @@ val LocalEstilo = staticCompositionLocalOf {
     Estilo(listOf(Color(0xFFFFD9E4), Color(0xFFFFF7F9)), Color(0xFF2B1A20), false)
 }
 
+/** false = layout clássico (v1.8); true = layout Grimório (v1.9). */
+val LocalLayoutNovo = staticCompositionLocalOf { true }
+
 /** Paleta clara montada a partir de poucas cores; as superfícies recebem um leve tom da cor principal. */
 internal fun claro(
     primaria: Color, container: Color, sobreContainer: Color,
@@ -125,8 +128,9 @@ fun deveSerEscuro(modo: ModoEscuro): Boolean = when (modo) {
 
 @Composable
 fun EstanteTheme(
-    tema: Tema = Tema.CEREJEIRA,
+    tema: Tema = Tema.GRIMORIO,
     modo: ModoEscuro = ModoEscuro.SISTEMA,
+    layoutNovo: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val escuro = deveSerEscuro(modo)
@@ -144,7 +148,7 @@ fun EstanteTheme(
         escuro -> Estilo(paleta.degradeEscuro, paleta.sobreDegradeEscuro, true)
         else -> Estilo(paleta.degradeClaro, paleta.sobreDegradeClaro, false)
     }
-    CompositionLocalProvider(LocalEstilo provides estilo) {
+    CompositionLocalProvider(LocalEstilo provides estilo, LocalLayoutNovo provides layoutNovo) {
         MaterialTheme(colorScheme = cores, typography = Tipografia, shapes = Formas, content = content)
     }
 }

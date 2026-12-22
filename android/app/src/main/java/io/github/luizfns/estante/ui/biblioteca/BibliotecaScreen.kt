@@ -120,6 +120,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import io.github.luizfns.estante.ui.componentes.AbasGrimorio
+import io.github.luizfns.estante.ui.componentes.CabecalhoGrimorio
+import io.github.luizfns.estante.ui.componentes.CartaoLivroGrimorio
+import io.github.luizfns.estante.ui.componentes.CartaoProximaLc
+import io.github.luizfns.estante.ui.componentes.ChipGrimorio
+import io.github.luizfns.estante.ui.componentes.PrateleiraLendo
+import io.github.luizfns.estante.ui.componentes.corStatus
+import io.github.luizfns.estante.ui.theme.LocalLayoutNovo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -187,6 +196,82 @@ fun BibliotecaScreen(
     BackHandler(enabled = selecionando) { vm.limparSelecao() }
     BackHandler(enabled = selecionandoPastas) { vm.limparSelecaoPastas() }
 
+    val novo = LocalLayoutNovo.current
+
+    // Indicador da busca de capas e menu ⋮: iguais nos dois layouts.
+    val indicadorCapas: @Composable () -> Unit = {
+        progressoCapas?.let { p ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(6.dp))
+                Text(p, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+    val menuMais: @Composable () -> Unit = {
+        Box {
+            IconButton(onClick = { submenu = Submenu.PRINCIPAL; menu = true }) {
+                Icon(Icons.Filled.MoreVert, "Mais opções")
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                when (submenu) {
+                    Submenu.PRINCIPAL -> {
+                        DropdownMenuItem(
+                            text = { Text(if (semCapa > 0) "Buscar capas que faltam ($semCapa)" else "Buscar capas que faltam") },
+                            leadingIcon = { Icon(Icons.Filled.Image, null) },
+                            enabled = progressoCapas == null && ui.total > 0,
+                            onClick = { menu = false; vm.buscarCapasFaltando() },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Organizar pastas") },
+                            leadingIcon = { Icon(Icons.Filled.Folder, null) },
+                            trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                            onClick = { submenu = Submenu.ORGANIZAR },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Backup") },
+                            leadingIcon = { Icon(Icons.Filled.Backup, null) },
+                            trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
+                            onClick = { submenu = Submenu.BACKUP },
+                        )
+                    }
+                    Submenu.ORGANIZAR -> {
+                        VoltarSubmenu("Organizar pastas") { submenu = Submenu.PRINCIPAL }
+                        DropdownMenuItem(
+                            text = { Text("Nova pasta") },
+                            leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
+                            onClick = { menu = false; novaPasta = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Criar pastas por gênero") },
+                            leadingIcon = { Icon(Icons.Filled.AutoAwesome, null) },
+                            onClick = { menu = false; vm.criarPastasPorGenero() },
+                        )
+                    }
+                    Submenu.BACKUP -> {
+                        VoltarSubmenu("Backup") { submenu = Submenu.PRINCIPAL }
+                        DropdownMenuItem(
+                            text = { Text("Exportar JSON") },
+                            leadingIcon = { Icon(Icons.Filled.FileUpload, null) },
+                            onClick = {
+                                menu = false
+                                exportar.launch("estante-${LocalDate.now()}.json")
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Importar JSON") },
+                            leadingIcon = { Icon(Icons.Filled.FileDownload, null) },
+                            onClick = {
+                                menu = false
+                                importar.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             if (selecionando) {
@@ -224,80 +309,44 @@ fun BibliotecaScreen(
                         }
                     }
                 }
+            } else if (novo) {
+                CabecalhoGrimorio(
+                    titulo = "Minha estante",
+                    subtitulo = if (ui.total == 0) null else
+                        "${quantidade(ui.total)} · ${ui.contagem[StatusLeitura.LIDO] ?: 0} lidos · ${ui.pastas.size} pasta(s)",
+                    actions = {
+                        indicadorCapas()
+                        if (!buscaAberta && ui.total > 0) {
+                            FilledTonalIconButton(
+                                onClick = { buscaAberta = true },
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                ),
+                            ) { Icon(Icons.Filled.Search, "Buscar") }
+                        }
+                        menuMais()
+                    },
+                    abaixo = {
+                        AnimatedVisibility(
+                            visible = buscaAberta,
+                            enter = expandHorizontally(expandFrom = Alignment.End) + expandVertically() + fadeIn(),
+                            exit = shrinkHorizontally(shrinkTowards = Alignment.End) + shrinkVertically() + fadeOut(),
+                        ) {
+                            Box(Modifier.padding(top = 10.dp)) {
+                                CampoBusca(filtros.termo, vm::buscar, foco) { vm.buscar(""); buscaAberta = false }
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                    },
+                )
             } else {
                 CabecalhoDegrade(
                     titulo = "Minha estante",
                     subtitulo = if (ui.total == 0) null else
                         "${quantidade(ui.total)} · ${ui.contagem[StatusLeitura.LIDO] ?: 0} lidos · ${ui.pastas.size} pasta(s)",
                     actions = {
-                        progressoCapas?.let { p ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                                Spacer(Modifier.width(6.dp))
-                                Text(p, style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                        Box {
-                            IconButton(onClick = { submenu = Submenu.PRINCIPAL; menu = true }) {
-                                Icon(Icons.Filled.MoreVert, "Mais opções")
-                            }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                when (submenu) {
-                                    Submenu.PRINCIPAL -> {
-                                        DropdownMenuItem(
-                                            text = { Text(if (semCapa > 0) "Buscar capas que faltam ($semCapa)" else "Buscar capas que faltam") },
-                                            leadingIcon = { Icon(Icons.Filled.Image, null) },
-                                            enabled = progressoCapas == null && ui.total > 0,
-                                            onClick = { menu = false; vm.buscarCapasFaltando() },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Organizar pastas") },
-                                            leadingIcon = { Icon(Icons.Filled.Folder, null) },
-                                            trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                                            onClick = { submenu = Submenu.ORGANIZAR },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Backup") },
-                                            leadingIcon = { Icon(Icons.Filled.Backup, null) },
-                                            trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                                            onClick = { submenu = Submenu.BACKUP },
-                                        )
-                                    }
-                                    Submenu.ORGANIZAR -> {
-                                        VoltarSubmenu("Organizar pastas") { submenu = Submenu.PRINCIPAL }
-                                        DropdownMenuItem(
-                                            text = { Text("Nova pasta") },
-                                            leadingIcon = { Icon(Icons.Filled.CreateNewFolder, null) },
-                                            onClick = { menu = false; novaPasta = true },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Criar pastas por gênero") },
-                                            leadingIcon = { Icon(Icons.Filled.AutoAwesome, null) },
-                                            onClick = { menu = false; vm.criarPastasPorGenero() },
-                                        )
-                                    }
-                                    Submenu.BACKUP -> {
-                                        VoltarSubmenu("Backup") { submenu = Submenu.PRINCIPAL }
-                                        DropdownMenuItem(
-                                            text = { Text("Exportar JSON") },
-                                            leadingIcon = { Icon(Icons.Filled.FileUpload, null) },
-                                            onClick = {
-                                                menu = false
-                                                exportar.launch("estante-${LocalDate.now()}.json")
-                                            },
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("Importar JSON") },
-                                            leadingIcon = { Icon(Icons.Filled.FileDownload, null) },
-                                            onClick = {
-                                                menu = false
-                                                importar.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
-                                            },
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                        indicadorCapas()
+                        menuMais()
                     },
                     abaixo = {
                         // A lupa ocupa a linha inteira quando aberta e empurra Livros/Pastas para baixo.
@@ -341,7 +390,8 @@ fun BibliotecaScreen(
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = {
-            if (!selecionando && !selecionandoPastas && visao == Visao.LIVROS && ui.total > 0) {
+            // No layout Grimório, adicionar fica no botão dourado da barra de baixo.
+            if (!novo && !selecionando && !selecionandoPastas && visao == Visao.LIVROS && ui.total > 0) {
                 Box {
                     ExtendedFloatingActionButton(
                         onClick = { menuAdicionar = true },
@@ -370,9 +420,43 @@ fun BibliotecaScreen(
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            // Layout Grimório: cartão da LC, prateleira "Lendo agora" e abas rolam junto com a grade.
+            val cabecalho: LazyGridScope.() -> Unit = {
+                if (ui.proximaLc != null) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "lc") {
+                        CartaoProximaLc(ui.proximaLc!!, { abrirLivro(ui.proximaLc!!.isbn) }, Modifier.padding(bottom = 16.dp))
+                    }
+                }
+                if (ui.lendo.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "lendo") {
+                        Box(Modifier.padding(bottom = 12.dp)) { PrateleiraLendo(ui.lendo) { abrirLivro(it.isbn) } }
+                    }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }, key = "abas") {
+                    AbasGrimorio(
+                        abas = Visao.entries.map { it.rotulo },
+                        selecionada = visao.ordinal,
+                        aoMudar = { vm.mudarVisao(Visao.entries[it]) },
+                        filtrosAtivos = if (visao == Visao.LIVROS) contarFiltros(filtros) else null,
+                        aoAbrirFiltros = { filtrosAbertos = true },
+                    )
+                }
+            }
             when {
                 ui.carregando -> Unit
                 ui.total == 0 -> EstanteVazia(abrirScanner)
+                novo && visao == Visao.LIVROS -> LivrosGrimorio(ui, filtros, selecionados, vm, abrirLivro, cabecalho)
+                novo -> Pastas(
+                    ui = ui,
+                    agrupamento = agrupamento,
+                    aoAgrupar = { vm.limparSelecaoPastas(); vm.agrupamento.value = it },
+                    selecionadas = pastasSel,
+                    aoClicarPasta = { g -> if (selecionandoPastas) vm.alternarPasta(chave(g)) else abrirPasta(g) },
+                    aoSegurarPasta = { g -> vm.alternarPasta(chave(g)) },
+                    novaPasta = { novaPasta = true },
+                    criarPorGenero = vm::criarPastasPorGenero,
+                    cabecalho = cabecalho,
+                )
                 visao == Visao.LIVROS -> Livros(ui, filtros, selecionados, vm, abrirLivro) { filtrosAbertos = true }
                 else -> Pastas(
                     ui = ui,
@@ -569,6 +653,83 @@ private fun Livros(
     }
 }
 
+/** Filtros ativos que não aparecem nos atalhos (status raros, gênero, ordem diferente). */
+private fun contarFiltros(f: Filtros): Int =
+    listOfNotNull(f.status?.takeIf { it !in RAPIDOS }, f.genero).size + if (f.ordem != Ordem.RECENTES) 1 else 0
+
+/** Grade do layout Grimório: cabeçalho que rola junto, chips com a cor de cada status e capas com fita. */
+@Composable
+private fun LivrosGrimorio(
+    ui: BibliotecaUi,
+    filtros: Filtros,
+    selecionados: Set<String>,
+    vm: BibliotecaViewModel,
+    abrirLivro: (String) -> Unit,
+    cabecalho: LazyGridScope.() -> Unit,
+) {
+    val extras = listOfNotNull(
+        filtros.status?.takeIf { it !in RAPIDOS }?.let { it.rotulo to { vm.filtrarStatus(null) } },
+        filtros.genero?.let { it to { vm.filtrarGenero(null) } },
+    )
+    val filtrando = filtros.status != null || filtros.genero != null || filtros.apenasLc || filtros.termo.isNotBlank()
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 100.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        cabecalho()
+        item(span = { GridItemSpan(maxLineSpan) }, key = "chips") {
+            Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                extras.forEach { (rotulo, remover) ->
+                    InputChip(
+                        selected = true,
+                        onClick = remover,
+                        label = { Text(rotulo) },
+                        trailingIcon = { Icon(Icons.Filled.Close, "Remover filtro", Modifier.size(16.dp)) },
+                    )
+                }
+                ChipGrimorio("Todos ${ui.total}", filtros.status == null) { vm.filtrarStatus(null) }
+                RAPIDOS.forEach { st ->
+                    ChipGrimorio("${st.rotulo} ${ui.contagem[st] ?: 0}", filtros.status == st, ponto = corStatus(st)) {
+                        vm.filtrarStatus(if (filtros.status == st) null else st)
+                    }
+                }
+                if (ui.totalLc > 0 || filtros.apenasLc) {
+                    ChipGrimorio("LC ${ui.totalLc}", filtros.apenasLc, aoClicar = vm::alternarLc)
+                }
+            }
+        }
+        if (ui.livros.isEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }, key = "vazio") {
+                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("Nenhum livro encontrado.", textAlign = TextAlign.Center)
+                    if (filtrando) {
+                        TextButton(onClick = vm::limparFiltros) {
+                            Icon(Icons.Filled.FilterAltOff, null)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Limpar filtros")
+                        }
+                    }
+                }
+            }
+        }
+        items(ui.livros, key = { it.isbn }) { livro ->
+            val selecionando = selecionados.isNotEmpty()
+            CartaoLivroGrimorio(
+                livro = livro,
+                selecionado = livro.isbn in selecionados,
+                aoClicar = { if (selecionando) vm.alternarSelecao(livro.isbn) else abrirLivro(livro.isbn) },
+                aoSegurar = { vm.alternarSelecao(livro.isbn) },
+            )
+        }
+    }
+}
+
 @Composable
 private fun Pastas(
     ui: BibliotecaUi,
@@ -579,6 +740,7 @@ private fun Pastas(
     aoSegurarPasta: (Grupo) -> Unit,
     novaPasta: () -> Unit,
     criarPorGenero: () -> Unit,
+    cabecalho: LazyGridScope.() -> Unit = {},
 ) {
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
@@ -586,6 +748,7 @@ private fun Pastas(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        cabecalho()
         item(span = { GridItemSpan(maxLineSpan) }) {
             Titulo("Minhas pastas", if (ui.pastas.isNotEmpty()) "Toque e segure para selecionar várias" else null) {
                 TextButton(onClick = novaPasta) {

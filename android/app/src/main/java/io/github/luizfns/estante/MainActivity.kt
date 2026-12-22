@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val tema by preferencias.tema.collectAsStateWithLifecycle()
             val modo by preferencias.modoEscuro.collectAsStateWithLifecycle()
+            val layoutClassico by preferencias.layoutClassico.collectAsStateWithLifecycle()
             val escuro = deveSerEscuro(modo)
             // Ícones da barra de status acompanham o modo escolhido no app, não só o do sistema.
             DisposableEffect(escuro) {
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             val livroNotificacao by abrirLivro.collectAsStateWithLifecycle()
-            EstanteTheme(tema, modo) {
+            EstanteTheme(tema, modo, layoutNovo = !layoutClassico) {
                 EstanteNavHost(abrirLivro = livroNotificacao, aoAbrirLivro = { abrirLivro.value = null })
             }
         }

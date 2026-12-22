@@ -1,6 +1,40 @@
 package io.github.luizfns.estante.ui
 
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.luizfns.estante.ui.theme.LocalLayoutNovo
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -72,7 +106,15 @@ fun EstanteNavHost(abrirLivro: String? = null, aoAbrirLivro: () -> Unit = {}) {
 
     Scaffold(
         bottomBar = {
-            if (Aba.entries.any { it.rota == rotaAtual }) {
+            if (LocalLayoutNovo.current && Aba.entries.any { it.rota == rotaAtual }) {
+                BarraGrimorio(
+                    rotaAtual = rotaAtual,
+                    temAtualizacao = temAtualizacao,
+                    irPara = { nav.irParaAba(it) },
+                    buscarPorNome = { nav.navigate("buscar") },
+                    novoLivro = { nav.navigate(rotaNovo(null, null)) },
+                )
+            } else if (Aba.entries.any { it.rota == rotaAtual }) {
                 NavigationBar {
                     Aba.entries.forEach { aba ->
                         NavigationBarItem(
@@ -212,4 +254,105 @@ private fun NavHostController.irParaAba(rota: String) = navigate(rota) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
     launchSingleTop = true
     restoreState = true
+}
+
+/**
+ * Barra do layout Grimório: uma pílula flutuante com Estante, Estatísticas e Ajustes
+ * e, ao lado, o botão dourado de escanear. Tocar abre o scanner; segurar oferece
+ * "Buscar por nome" e "Cadastrar à mão" (antes no botão Adicionar).
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BarraGrimorio(
+    rotaAtual: String?,
+    temAtualizacao: Boolean,
+    irPara: (String) -> Unit,
+    buscarPorNome: () -> Unit,
+    novoLivro: () -> Unit,
+) {
+    val cores = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .weight(1f)
+                .height(60.dp)
+                .shadow(10.dp, RoundedCornerShape(50))
+                .clip(RoundedCornerShape(50))
+                .background(cores.surfaceContainer)
+                .border(1.dp, cores.primary.copy(alpha = 0.22f), RoundedCornerShape(50)),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf(Aba.BIBLIOTECA, Aba.ESTATISTICAS, Aba.AJUSTES).forEach { aba ->
+                val ativa = rotaAtual == aba.rota
+                val cor = if (ativa) cores.primary else cores.onSurfaceVariant
+                Column(
+                    Modifier
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(onClickLabel = aba.rotulo) { irPara(aba.rota) }
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (aba == Aba.AJUSTES && temAtualizacao) {
+                        BadgedBox(badge = { Badge() }) { Icon(aba.icone, "Atualização disponível", tint = cor) }
+                    } else {
+                        Icon(aba.icone, null, tint = cor)
+                    }
+                    Text(
+                        aba.rotulo, style = MaterialTheme.typography.labelSmall, color = cor,
+                        fontWeight = if (ativa) FontWeight.Bold else FontWeight.Normal,
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Box {
+            val ativo = rotaAtual == Aba.SCANNER.rota
+            Box(
+                Modifier
+                    .size(60.dp)
+                    .shadow(12.dp, CircleShape, ambientColor = cores.primary, spotColor = cores.primary)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            listOf(lerp(cores.primary, Color.White, 0.35f), cores.primary, lerp(cores.primary, Color.Black, 0.25f)),
+                        )
+                    )
+                    .then(if (ativo) Modifier.border(2.dp, cores.onSurface.copy(alpha = 0.6f), CircleShape) else Modifier)
+                    .combinedClickable(
+                        onClickLabel = "Escanear",
+                        onLongClickLabel = "Outras formas de adicionar",
+                        onClick = { irPara(Aba.SCANNER.rota) },
+                        onLongClick = { menu = true },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.QrCodeScanner, "Escanear", tint = cores.onPrimary, modifier = Modifier.size(28.dp))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("Escanear código") },
+                    leadingIcon = { Icon(Icons.Filled.QrCodeScanner, null) },
+                    onClick = { menu = false; irPara(Aba.SCANNER.rota) },
+                )
+                DropdownMenuItem(
+                    text = { Text("Buscar por nome") },
+                    leadingIcon = { Icon(Icons.Filled.Search, null) },
+                    onClick = { menu = false; buscarPorNome() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Cadastrar à mão") },
+                    leadingIcon = { Icon(Icons.Filled.EditNote, null) },
+                    onClick = { menu = false; novoLivro() },
+                )
+            }
+        }
+    }
 }

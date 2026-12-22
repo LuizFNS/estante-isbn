@@ -17,6 +17,47 @@ class Paleta(
 
 object Paletas {
 
+    /**
+     * Cores do ícone: noite índigo com dourado e vinho; no claro, pergaminho e tinta.
+     * As superfícies são trocadas à mão para ficarem índigo/papel, e não tingidas de dourado.
+     */
+    val grimorio = Paleta(
+        claro = claro(
+            Color(0xFF8A5A10), Color(0xFFF6DFA8), Color(0xFF2B1A00),
+            Color(0xFF7B2D4F), Color(0xFFF7D9E3), Color(0xFF3A0A22),
+            Color(0xFF4A3F7A), Color(0xFFE3DEFF), Color(0xFF1A1240),
+            fundo = Color(0xFFF4ECDA), texto = Color(0xFF2A2140),
+        ).copy(
+            surfaceVariant = Color(0xFFEADFC3),
+            surfaceContainerLowest = Color(0xFFFFFBF2),
+            surfaceContainerLow = Color(0xFFF8F1E1),
+            surfaceContainer = Color(0xFFF0E6CF),
+            surfaceContainerHigh = Color(0xFFEADFC3),
+            surfaceContainerHighest = Color(0xFFE4D7B8),
+        ),
+        escuro = escuro(
+            Color(0xFFE8B954), Color(0xFF1B1430), Color(0xFF5A4210), Color(0xFFFFE6A8),
+            Color(0xFFE3A9C2), Color(0xFF4A1430), Color(0xFF5E2442), Color(0xFFFFD9E6),
+            Color(0xFFC8BFFF), Color(0xFF2A2160), Color(0xFF3F3577), Color(0xFFE5DEFF),
+            fundo = Color(0xFF15102A), texto = Color(0xFFF3E6C8),
+        ).copy(
+            surfaceVariant = Color(0xFF2A2149),
+            surfaceContainerLowest = Color(0xFF0F0B1F),
+            surfaceContainerLow = Color(0xFF1B1533),
+            surfaceContainer = Color(0xFF1F1838),
+            surfaceContainerHigh = Color(0xFF2A2149),
+            surfaceContainerHighest = Color(0xFF322852),
+            surfaceBright = Color(0xFF3A2F5C),
+            // vermelho mais vivo que o padrão, para "Abandonado" não se confundir com o rosé de "Quero ler"
+            error = Color(0xFFFF7A6E),
+        ),
+        degradeClaro = listOf(Color(0xFFEBD9AE), Color(0xFFF1E4C6), Color(0xFFF4ECDA)),
+        degradeEscuro = listOf(Color(0xFF4A1F45), Color(0xFF261A44), Color(0xFF15102A)),
+        sobreDegradeClaro = Color(0xFF2A2140),
+        sobreDegradeEscuro = Color(0xFFF3E6C8),
+        amostra = listOf(Color(0xFF15102A), Color(0xFFE8B954), Color(0xFF7B2D4F)),
+    )
+
     /** Rosa das flores de cerejeira com o marrom do galho e um verde de folha nova. */
     val cerejeira = Paleta(
         claro = claro(
@@ -126,6 +167,7 @@ object Paletas {
     )
 
     fun de(tema: Tema): Paleta = when (tema) {
+        Tema.GRIMORIO -> grimorio
         Tema.CEREJEIRA -> cerejeira
         Tema.PESSEGO -> pessego
         Tema.NATUREZA -> natureza
